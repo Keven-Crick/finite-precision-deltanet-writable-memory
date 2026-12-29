@@ -1,0 +1,1137 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{placeins}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks,breaklinks=true]{hyperref}
+
+\hypersetup{
+  pdfauthor={Keven Crick},
+  pdftitle={Finite-Precision Writable Memory in Gated DeltaNet Transformers: Contraction Residuals, Guarded Shifted-Symbol Contracts, and Machine-Checked Verification},
+  pdfsubject={Finite-precision writable memory in Gated DeltaNet transformers, floating-point contraction residuals, and pure-Init Lean 4.37.0 verification},
+  pdfkeywords={Gated DeltaNet, Qwen4-35B-A3B, bfloat16, binary32, FMA contraction, Lean 4, formal verification, writable recurrent memory}
+}
+
+\def\UrlBreaks{\do\/\do-\do.\do_}
+\providecommand{\doi}[1]{}
+\renewcommand{\doi}[1]{doi:\,\href{https://doi.org/#1}{\nolinkurl{#1}}}
+
+\setlist{nosep,topsep=3pt,leftmargin=1.6em}
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 1pt}{4pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 1pt}{3pt plus 1pt}
+\titlespacing*{\paragraph}{0pt}{5pt plus 1pt minus 1pt}{0.6em}
+\renewcommand{\topfraction}{0.90}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.85}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\emergencystretch=3em
+\raggedbottom
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\RN}{\mathrm{RN}}
+\newcommand{\BF}{\mathrm{BF16}}
+\newcommand{\fma}{\mathrm{fma}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\title{\vspace{-1.6em}\Large\bfseries Finite-Precision Writable Memory in Gated DeltaNet Transformers:\\
+Contraction Residuals, Guarded Shifted-Symbol Contracts,\\
+and Machine-Checked Verification}
+
+\author{Keven Crick\\
+\small Independent Researcher \quad $\cdot$ \quad \href{mailto:kevencrick@icloud.com}{\nolinkurl{kevencrick@icloud.com}} \quad $\cdot$ \quad ORCID: \href{https://orcid.org/0009-0005-1705-5205}{\nolinkurl{0009-0005-1705-5205}}}
+
+\date{\small Version 1.0.0 \quad $\cdot$ \quad December 29, 2026 \quad $\cdot$ \quad Apache License 2.0\\
+\small Version DOI: \doi{10.5281/zenodo.25761356} \quad $\cdot$ \quad Concept DOI: \doi{10.5281/zenodo.25761355}\\
+\small Repository: \url{https://github.com/Keven-Crick/finite-precision-deltanet-writable-memory}\vspace{-0.6em}}
+
+\begin{document}
+\maketitle
+\setlength{\abovedisplayskip}{5pt plus 2pt minus 1pt}
+\setlength{\belowdisplayskip}{5pt plus 2pt minus 1pt}
+
+\begin{abstract}
+We study a host-controlled writable byte memory port embedded in the Gated DeltaNet linear-attention module of \code{Qwen/Qwen4-35B-A3B}. Each $128\times 128$ FP32 head matrix ($65{,}536$\,B) carries $127\times 124=15{,}748$ writable payload bytes ($4.162$\,B/B raw recurrent layout) under unit decay, exact one-hot keys, a blank paired query row, and host-supplied signed byte differences at write gate $\beta=2^{-33}$, extending a prior read-only row-plus-ballast layout from \code{QwenFX} to host-controlled writable updates. Under unrestricted chunked prefill with an unshifted logical zero, floating-point contraction can produce exact nonzero BF16 immediate readouts---specifically $-2^{-23}$ on a fused $255\to 0$ reset and $+2^{-16}$ on a deterministic \code{PCG64} stream (\code{0x362470}, Row~5, Col~35)---even when both integer-rounded scores and final FP32 state images record zero errors. We formalize a sufficient guarded shifted-symbol contract in zero-dependency pure-\code{Init} Lean~4.37.0: shifting logical bytes $i\in\{0,\dots,255\}$ to $x=i+1\in\{1,\dots,256\}$ ($U=2^{-43}$) together with a distinct-address \code{Fin 64} chunk collision guard guarantees exact FP32 final state and exact post-BF16 immediate readback for every ordered byte transition under any query rounding grid up to $2^{-15}$\,byte. The Lean package contains $27$ audited public theorems---explicitly decomposed into $11$ general scalar rounding and invariant theorems, $4$ one-hot guard and top-level theorems, and $12$ concrete \code{by decide} counterexample identities---with $27/27$ localized mutations rejected and byte-identical architecture-normalized \code{leanchecker {-}{-}fresh Audit} verification across \code{x86\_64} and \code{aarch64}. An independent C++20 floating-point checker (\code{-ffp-contract=off}, ASan+UBSan) exhaustively verifies all $65{,}536$ ordered byte transitions (two state-grouping checks and three query-order checks per pair). Complete multi-denominator accounting shows that a single session including the tied $67.4$\,MB shared controller and $2.0$\,MB 30-layer convolution cache requires $9.125$\,B/B per typed capacity byte ($132{,}317{,}568/14{,}500{,}352$), more than double the $4.162$\,B/B recurrent layout, while still excluding pretrained model weights, activations, framework overhead, host journal, and optional trace logs. The port is non-autonomous, archived single-host PyTorch/CUDA module measurements (\code{fla=false}, \code{tf32=false}) are strictly fenced from the dual-ISA CPU verification, and the contract does not certify fused Triton kernels, TF32, or arbitrary GPU instruction schedules.
+\end{abstract}
+
+\noindent\textbf{Contribution Categories and Search-Boundary Disclosure.}
+\emph{Formalization} $\cdot$ \emph{Rediscovery + Extension} $\cdot$ \emph{Independent Verification}.
+No global novelty or priority claim is made. Literature searches conducted on December~29, 2026~UTC covered arXiv, Zenodo, DataCite, Crossref, OpenAlex, GitHub, and Hugging Face, and did not exhaustively search paywalled venues, patents, institutional technical reports, or private repositories.
+
+\smallskip
+\noindent\textbf{Compounding Leverage.}
+The directional local-binade cell pattern (\code{step}, \code{window}, \code{cell}, \code{bfAligned}, \code{readOut}) transfers directly to certifying any fixed-scale low-precision readout above an FP32 accumulator whose query and accumulation error remains strictly inside half a ULP of the nearest shifted output grid point. Separating raw pre-integer BF16 readback, integer-rounded byte decoding, final FP32 state, and complete session allocation likewise yields a reusable audit discipline against silent contraction-residual bugs in recurrent state ports.
+
+\section{Introduction, Four-Score Discipline, and Related Work}
+\label{sec:intro}
+
+Gated DeltaNet~\citep{yang2025gateddeltanet} and its delta-rule and structured state-space predecessors~\citep{katharopoulos2020transformers,schlag2021fastweights,dao2024mamba2,yang2024deltanet,siems2025deltaproduct} maintain a fixed-size matrix state $S\in\mathbb{R}^{d_k\times d_v}$ updated per token by a rank-one erasure-and-write rule. In hybrid Mixture-of-Experts transformers such as \code{Qwen/Qwen4-35B-A3B}~\citep{qwen2026qwen4,yadav2026qwen4h100}, thirty of the forty layers are Gated DeltaNet linear-attention layers, each containing $32$ FP32 value heads of shape $128\times 128$ ($62.91$\,MB of recurrent matrix state in total). Because orthogonal one-hot keys eliminate cross-row interference in exact real arithmetic, recent weight-space systems have repurposed these recurrent head matrices as addressable memory~\citep{agrawal2026qwenputer,agrawal2026qwenfx,fermion2026qwenlinux,chetaslua2026qwen4computer,baraiya2026qwengpu,dylanler2026cliffs}.
+
+Algebraic orthogonality, however, does not guarantee exact execution under finite-precision IEEE-754 binary32 and bfloat16 (BF16) arithmetic~\citep{ieee754_2019,goldberg1991floating,higham1993summation,higham2002accuracy,muller2018handbook,kalamkar2019bfloat16}. Consider an unshifted byte port storing logical bytes $b\in\{0,\dots,255\}$ at fixed scale and querying with coefficient $u=1-2^{-23}=8{,}388{,}607/8{,}388{,}608$ (in recovered byte units). Two concrete traces expose a silent discrepancy between intermediate reads and end-of-stream checks:
+\begin{enumerate}
+  \item \emph{Single-store fused reset ($255\to 0$).} Prior to reset, the rounded product is $\RN(255u)=255-256\cdot 2^{-23}$. Separate rounded products cancel identically: $\RN(255u)+\RN(-255u)=0$. When the negative update product fuses via a multiply-add, however, $\fma(-255,u,\RN(255u))=\RN(255u)-255u=-2^{-23}$ (\code{-0x1p-23}).
+  \item \emph{Deterministic random stream (\code{PCG64} seed \code{0x362470}).} Drawing $100{,}000$ uniform row indices in $\{0,\dots,126\}$ followed by $100{,}000\times 124$ uniform bytes places Row~5 at store indices $15,95,99$ (Chunk~0, Chunk~1, Chunk~1), where Column~35 transitions $154\to 197\to 0$ (increments $+154,+43,-197$). In Chunk~1, a compatible local contraction gives $\RN(154u)+\RN(43u+\RN(-197u))=+2^{-16}$ (\code{+0x1p-16}, $1.52587890625\times 10^{-5}$).
+\end{enumerate}
+In both traces, the residual is an exact BF16 number, small relative to $0.5$\,byte so integer rounding reports $0$, and the final FP32 state image is exact---yet raw immediate BF16 readout is nonzero because floating-point zero has no coarse rounding cell (BF16 subnormals reach $2^{-133}$). Any downstream operator consuming raw BF16 readback observes a silent corruption that integer-rounded and final-image checks miss.
+
+\subsection{Four Strictly Separated Evaluation Scores}
+\label{sec:four_scores}
+
+To prevent conflating intermediate numerical accuracy with final-state integrity or partial memory counts, we enforce four strictly separated scores throughout this paper:
+\begin{enumerate}
+  \item \textbf{Pre-integer recovered read (raw immediate BF16):} exact equality of the post-BF16-cast immediate readout before integer rounding---the score broken by $-2^{-23}$ and $+2^{-16}$ and certified by our shifted contract.
+  \item \textbf{Decoded integer byte:} equality after nearest-integer rounding $\mathrm{round}(\cdot)$, passed ($0$ errors) by both unshifted-zero traces and therefore strictly weaker than Score~1.
+  \item \textbf{Final FP32 payload image:} exact equality of the persistent $127\times 124$ FP32 matrix after the write stream completes, also passed ($0$ errors) by both unshifted-zero traces.
+  \item \textbf{Complete allocated session state:} storage cost reported simultaneously across explicit denominators: $4.162$\,B/B for the raw recurrent matrix ($65{,}536/15{,}748$) versus $9.125$\,B/B per typed capacity byte ($132{,}317{,}568/14{,}500{,}352$) for a single session including one tied linear-attention controller layer ($67{,}436{,}928$\,B) and the 30-layer short-convolution cache ($1{,}966{,}080$\,B), still excluding pretrained weights, activations, framework overhead, host journal, and optional trace logs.
+\end{enumerate}
+
+\subsection{Related Work and Explicit Non-Comparable-Machine Fence}
+\label{sec:related}
+
+Our work connects four active research threads, summarized in Table~\ref{tab:related_work}.
+
+\paragraph{In-Model Computers, Weight-Space Programming, and Memory Geometry.}
+Weight-space programming (WSP) compiles deterministic structures directly into pretrained transformer parameters~\citep{turkoglu2026wspsurvey,marosi2026compiling,bourgeois2026installed,crick2026certifiediwsp,crick2026certifiednvfp4}. Several open-source projects build autonomous processors inside Qwen linear-attention layers: \code{Qwenputer}~\citep{agrawal2026qwenputer} and its \code{Qwen4-35B-A3B} port \code{qwen4-computer}~\citep{chetaslua2026qwen4computer} (adding $16$ layers and widening hidden size $2048\to 3072$ to $94.88$\,B parameters) store one 32-bit word per $512$-byte head row ($128$\,B/B, $32$\,KiB writable RAM); \code{QwenLinux}~\citep{fermion2026qwenlinux} uses differential $(12,4)/(4,12)$ FP32 bit pairs ($64$\,B/B, $10$\,MiB writable RAM in a widened \code{Qwen3.5-0.8B} RV32IMA CPU); \code{qwenGPU}~\citep{baraiya2026qwengpu} compiles a 4-lane SIMT GPU into \code{Qwen3.5-2B} Gated DeltaNet layers; and \code{QLean}~\citep{aslanoglu2026qlean} compiles an in-weights Lean~4 proof checker into \code{Qwen3.5-4B}. Critically, \code{QwenFX}~\citep{agrawal2026qwenfx} (\code{docs/fx/memory.md:32-36,49-51}, \code{docs/fx/speedups.md:430-440}) \emph{already} established the $\approx 124$-byte payload row plus blank partner row layout ($\approx 4.16$\,B/B) for \emph{read-only} (\code{snapshot only}) ROM/DROM (placing ballast on partner row~\code{Z}, Row~$127$), while retaining $128$\,B/B for its $2$\,MiB autonomous writable RAM because autonomous in-model CPUs avoid partial row writes. We credit \code{QwenFX} for this row-plus-ballast geometry; our writable port instead keeps Row~$127$ strictly all-zero across all $128$ columns (as the 2-hot L2 query partner) and places ballast $1024$ in columns $124\text{--}125$ of each writable row $0\text{--}126$, extending the layout to \emph{writable} storage solely under host-supplied signed differences.
+
+Four recent WSP and memory-control studies sharpen the boundary of weight-space constructions. \code{QwenQPU}~\citep{zhao2026qwenqpu} encodes a zero-training classical quantum circuit simulator in four standard Qwen Gated DeltaNet and SwiGLU layers ($1.42$\,GB FP32 prefix across two safetensors files, $985.5$\,MB + $437.0$\,MB) atop $32$ language layers inherited from a fixed \code{Qwenputer} checkpoint ($9.17$\,B assembled parameters, $36.67$\,GB in FP32 with TF32 disabled, host-fed radix-$4096$ digit tokens, no machine-checked proof); on $48$ supplied circuits, author-reported accuracy reaches $48/48$ within $5\times 10^{-5}$ absolute probability tolerance (maximum emitted error $1.421\times 10^{-5}$) versus $4/48$ on \emph{the same assembled checkpoint with quantum simulator access disabled} (not a separate unmodified base model). \code{ModelRx}~\citep{zhu2026modelrx} compiles auditable, hook-free self-gated MLP weight repairs across $11$ dense models ($0.8$\,B--$31$\,B, including \code{Qwen3.5-2B}, editing $\le 0.0025\%$ of weights) with code-enforced regression floors, targeting static behavioral repair rather than dynamic recurrent memory. Conversely, \code{SAND}~\citep{halloran2026sand} establishes a negative transfer boundary across $42$ tested steering and weight-editing configurations ($0/42$ closing the thinking-to-non-thinking accuracy gap), underscoring why weight-space mechanisms require narrow, machine-checked contracts. In agent memory security, \citet{motwani2026memgate} (\code{memgate}) evaluates six models on poisoned back-office workloads and shows that merely displaying provenance labels leaves $15\%$ and $67\%$ exploit success on two models, whereas \emph{runtime-enforced} provenance blocks planted exploits at a measurable autonomy cost---paralleling our distinction between unrestricted recurrent execution and an enforced host-side \code{Fin 64} collision guard plus shifted-symbol runtime contract.
+
+\emph{Non-comparable-machine fence.} Autonomous in-model CPUs (\code{QwenLinux}, \code{qwen4-computer}, \code{QwenFX} writable) and \code{QwenQPU} execute self-contained control loops or quantum gates inside model layers; our port is a non-autonomous host-controlled byte store. Nominal matrix-geometry ratios ($64/(16384/3937)=3937/256\approx 15.38\times$ and $128/(16384/3937)=3937/128\approx 30.76\times$) reflect raw head-matrix geometry only and are \emph{never} matched-functionality memory savings, RSS reductions, or throughput speedups.
+
+\paragraph{DeltaNet Capacity, Persistence, and Finite-Precision Rounding.}
+On continuous-key capacity, \citet{dylanler2026cliffs} exhibits an interference cliff at load $\rho_c\approx 0.63\text{--}0.71$ for random DeltaNet keys eliminated by QR-orthonormal keys up to $\rho=1.00$, \citet{reznikov2026capacity} establishes $\Theta(d^{3/2})$ versus $d$ retrieval capacity laws under margin $1-\delta$, and \citet{yang2026nativesparsedelta} scales recurrent state via $4$\,KiB hardware-aligned paging. On read-modify-write persistence, \citet{sabau2026deltarulefact} derives the $\approx 0.69\,d/b$ mean half-life under i.i.d.\ writes and analyzes repeated read-write chains in Theorem~3: Theorem~3(c)'s count $\Lambda=\ln(1+D(1-a)/(2\varepsilon))/\ln(1/a)$ ($a<1$) or $D/(2\varepsilon)$ ($a=1$) is a \emph{worst-case guarantee horizon} over all instances with read strength $a_j\ge a$ and crosstalk $\|e_j\|\le \varepsilon$ (not an inevitable individual-run ceiling), whereas Theorem~3(b)'s indefinite snapping survival is \emph{conditional on per-read error $\|e_j\|<a_j D/2$ holding at every read}, separate from Theorem~5's random-address width scaling ($\Omega(N)$ for copying vs.\ $O(\log N)$ for snapping over $N$ reads). Our port occupies the zero-crosstalk orthogonal corner ($a_j=1$, $e_j=0$) and shows that even with zero algebraic crosstalk, finite-precision contraction residuals still corrupt unshifted raw BF16 readback unless symbols are shifted strictly inside their BF16 snapping cells.
+
+Complementary finite-precision studies examine the dual failure mode: \citet{weng2026lostinrounding} and \citet{qin2026cannotforget} document $<0.5$\,ULP round-to-nearest (RTN) stalling when the \emph{recurrent state itself} is stored in BF16. Here the recurrent state is stored in FP32 and remains bit-exact, yet FP32 contraction during BF16 \emph{immediate readout} injects nonzero residuals at unshifted zero. Related work addresses bitwise state-replay consistency across recurrent and convolution states during live migration (\code{GDNShift}~\citep{yu2026gdnshift}), Jacobian spectral-rank collapse across BF16/FP8~\citep{josyula2026spectral}, bit-exact FPGA Gated DeltaNet RTL tiles~\citep{xu2026pagedstate}, BF16 RoPE degradation~\citep{wang2024bf16rope}, and low-bit serving quantization~\citep{haller2026pace,li2026statetier,yao2026stepquant,tumma2026linquant}.
+
+\paragraph{Machine-Checked Floating-Point and Gated DeltaNet Verification.}
+Foundational floating-point formalizations include \code{Flocq} in Coq~\citep{boldo2011flocq}, \code{FloatLib} in Lean~4~\citep{demoura2021lean4,george2026floatlib}, bitwise-identical accumulation frameworks \code{CertiSum}~\citep{rhyner2026certisum} and \code{Certunda}~\citep{zhang2026certunda}, and pure-Lean deterministic carry accumulators~\citep{crick2026pdcsaccum}. Four independent Lean~4 formalizations of Gated DeltaNet recently appeared: \citet{tenorioesparza2026coarseshard} ($63$ Lean~4.36.0 theorems on exact associative affine prefill monoids), \citet{shuravin2026pme} (division-free context excision), \citet{helminen2026crosschannel} (Lean~4 and empirical cross-channel transport on \code{Qwen4-35B-A3B}, confirming that keys with $\ge 2$ nonzero entries leak across rows and corroborating our one-hot isolation), and \citet{agredagonzalez2026glypton} ($55$ Lean~4.36.0 proofs for negative-eigenvalue GDN). All four formalize exact real-algebraic GDN operators; none formalize IEEE-754 contraction-order residuals at zero or shifted BF16 immediate readback.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison with prior Gated DeltaNet memory systems, WSP comparators, finite-precision analyses, and Lean~4 formalizations. Autonomous systems and read-only layouts are non-comparable machines.}
+\label{tab:related_work}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{L{2.55cm} L{2.10cm} L{2.10cm} L{2.45cm} Y}
+\toprule
+\textbf{Work} & \textbf{Machine Class} & \textbf{Storage / Mode} & \textbf{Precision / Proof} & \textbf{Exact Boundary vs.\ This Paper} \\
+\midrule
+\code{QwenFX} ROM~\citep{agrawal2026qwenfx} & Read-only ROM (Qwen3.5-4B) & $\approx 4.16$\,B/B (\code{snapshot}) & Float runtime; $0$ Lean & \emph{Credited prior $\approx 124$-B row + blank-ballast layout}; read-only only. \\
+\code{QwenFX} RAM~\citep{agrawal2026qwenfx} & Autonomous RISC-V CPU & $128$\,B/B ($2$\,MiB writ.) & Float runtime; $0$ Lean & Self-executing CPU; non-comparable machine ($30.76\times$ geom.\ only). \\
+\code{QwenLinux}~\citep{fermion2026qwenlinux} & Autonomous RV32IMA CPU & $64$\,B/B ($10$\,MiB writ.) & Diff.\ FP32; $0$ Lean & Boots Linux in widened Qwen3.5-0.8B; non-comparable ($15.38\times$ geom.). \\
+\code{qwen4-computer}~\citep{chetaslua2026qwen4computer} & Autonomous RISC-V CPU & $128$\,B/B ($32$\,KiB writ.) & Float runtime; $0$ Lean & Targets widened Qwen4-35B-A3B ($94.88$\,B); no contraction proof. \\
+\code{QwenQPU}~\citep{zhao2026qwenqpu} & 4-layer GDN + SwiGLU QPU & $+1.42$\,GB prefix ($9.17$\,B total) & FP32 no-TF32; $0$ Lean & $48/48$ ($5{\times}10^{-5}$ tol., max $1.421{\times}10^{-5}$) vs.\ $4/48$ same ckpt w/ QPU off. \\
+\code{ModelRx}~\citep{zhu2026modelrx} & Static MLP weight repair & $\le 0.0025\%$ weights & Empirical + gates & Hook-free dense MLP behavior fixes, not writable recurrent memory. \\
+\code{SAND}~\citep{halloran2026sand} & WSP transfer negative & $42$ WSP configs & Empirical ($0/42$) & Negative thinking-gap closure boundary ($0/42$); motivates narrow contracts. \\
+\code{memgate}~\citep{motwani2026memgate} & Provenance-gated memory & $6$ LLMs, $60$ sessions & Runtime enforcement & Runtime enforcement vs.\ shown labels; parallels host guard. \\
+\citet{sabau2026deltarulefact} & Delta-rule persistence & Random/chain keys & Real-valued proofs & Thm~3(c) $\Lambda$ worst-case horizon; Thm~3(b) snapping cond.\ on $\|e_j\|<a_j D/2$. \\
+\citet{weng2026lostinrounding,qin2026cannotforget} & BF16 GDN state stalling & BF16 recurrent state & Empirical + theory & Dual regime: $<0.5$\,ULP BF16 \emph{state} stall vs.\ our FP32-state BF16 \emph{read} residual. \\
+\code{GDNShift}~\citep{yu2026gdnshift} & Live request migration & State + conv replay & Bitwise Qwen3.5-9B & Serving migration consistency; contextualizes conv cache accounting. \\
+Lean GDN~\citep{tenorioesparza2026coarseshard,shuravin2026pme,helminen2026crosschannel,agredagonzalez2026glypton} & GDN algebraic proofs & Real-valued tensors & Lean~4 (e.g., $55$--$63$ thms) & Exact real algebra (incl.\ Qwen4-35B-A3B transport); no IEEE/BF16 rounding. \\
+\midrule
+\textbf{This paper} & \textbf{Host-controlled byte port} & \textbf{4.162 raw / 9.125 1-sess.} & \textbf{Pure-\code{Init} Lean~4.37 + C++20} & \textbf{Zero-reset residuals ($\mathbf{-2^{-23},+2^{-16}}$), guarded $\mathbf{+1}$-shifted contract, 65,536 pairs.} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Memory-Port Construction on \code{Qwen/Qwen4-35B-A3B}}
+\label{sec:construction}
+
+We instantiate the byte port on the exact public linear-attention geometry of \code{Qwen/Qwen4-35B-A3B} (Hugging Face revision \code{c93e56b8}, Apache-2.0, $56{,}823{,}261{,}843$ total tensor parameters; zero weights bundled)~\citep{qwen2026qwen4}: $40$ layers ($30$ Gated DeltaNet \code{linear\_attention} layers and $10$ full-attention layers), \code{hidden\_size} $=2048$, $16$ key heads, $32$ value heads ($30\times 32=960$ FP32 head matrices), key/value head dimension $128$, short-convolution kernel width $4$, BF16 activations, and RMS normalization constant $\epsilon=10^{-6}$. Figure~\ref{fig:port_geometry_residuals}(a) depicts one head matrix and its host interface.
+
+\begin{figure}[htbp]
+\centering
+\definecolor{okBlue}{HTML}{0072B2}%
+\definecolor{okGreen}{HTML}{009E73}%
+\definecolor{okOrange}{HTML}{E69F00}%
+\definecolor{okRed}{HTML}{D55E00}%
+\definecolor{okPurple}{HTML}{CC79A7}%
+\definecolor{okSky}{HTML}{56B4E9}%
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\fontsize{6.8}{8.1}\selectfont,
+  x=1cm, y=1cm,
+  every node/.style={inner sep=0pt},
+  sm/.style={font=\sffamily\fontsize{6.0}{7.2}\selectfont},
+  ti/.style={font=\sffamily\fontsize{5.3}{6.4}\selectfont},
+  box/.style={draw=black!45, line width=0.5pt, rounded corners=1.5pt}
+]
+% ==================== PANEL (a): 128x128 Head Geometry ====================
+\node[anchor=north west] at (0.00, 7.62) {\textbf{(a) $128\times 128$ FP32 head geometry} \textnormal{($65{,}536/15{,}748 = 4.162$\,B/B)}};
+
+% Top column span annotations above matrix (matrix x in [1.08, 7.36], y in [2.62, 6.56])
+\draw[black!55, line width=0.45pt] (1.08, 6.70) -- (1.08, 6.80) -- (5.84, 6.80) -- (5.84, 6.70);
+\node[ti, anchor=south] at (3.46, 6.85) {$124$ writable payload cols ($0\dots 123$)};
+\draw[okOrange!80!black, line width=0.45pt] (5.88, 6.70) -- (5.88, 6.80) -- (6.60, 6.80) -- (6.60, 6.70);
+\node[ti, text=okOrange!80!black, anchor=south] at (6.24, 6.85) {$2$ bal.};
+\draw[black!55, line width=0.45pt] (6.64, 6.70) -- (6.64, 6.80) -- (7.36, 6.80) -- (7.36, 6.70);
+\node[ti, text=black!65, anchor=south] at (7.00, 6.85) {$2$ res.};
+
+% Left row span annotations
+\draw[black!55, line width=0.45pt] (0.94, 3.24) -- (0.84, 3.24) -- (0.84, 6.56) -- (0.94, 6.56);
+\node[ti, rotate=90, anchor=south] at (0.74, 4.90) {$127$ data rows ($0\dots 126$)};
+\draw[okGreen!80!black, line width=0.45pt] (0.94, 2.62) -- (0.84, 2.62) -- (0.84, 3.18) -- (0.94, 3.18);
+\node[ti, text=okGreen!75!black, anchor=east] at (0.78, 2.90) {R127};
+
+% Matrix blocks
+% 1. Writable payload 127 x 124 (x in [1.08, 5.84], width = 4.76 cm)
+\fill[okSky!16] (1.08, 3.22) rectangle (5.84, 6.56);
+\foreach \gx in {2.03, 2.98, 3.93, 4.88} {
+  \draw[okBlue!15, line width=0.3pt] (\gx, 3.22) -- (\gx, 6.56);
+}
+\foreach \gy in {3.88, 4.55, 5.22, 5.89} {
+  \draw[okBlue!15, line width=0.3pt] (1.08, \gy) -- (5.84, \gy);
+}
+
+% Highlighted active row r = 5
+\fill[okBlue!24] (1.08, 5.48) rectangle (5.84, 5.86);
+\draw[okBlue, line width=0.55pt] (1.08, 5.48) rectangle (5.84, 5.86);
+\fill[okRed!85] (2.28, 5.48) rectangle (2.56, 5.86);
+\node[ti, text=white] at (2.42, 5.67) {\textbf{$c$}};
+\node[ti, text=okBlue!90!black, anchor=east] at (2.20, 5.67) {$(5,35)$};
+\node[ti, text=okBlue!90!black, anchor=west] at (2.66, 5.67) {Row $r$: $S[r,c] = (b{+}1)\cdot U$};
+
+% Payload center summary card (strictly inside [1.24, 5.68], width = 4.44 cm)
+\fill[white, fill opacity=0.92] (1.24, 3.52) rectangle (5.68, 5.10);
+\draw[okBlue!45, line width=0.45pt, rounded corners=1.2pt] (1.24, 3.52) rectangle (5.68, 5.10);
+\node[sm, text=okBlue!90!black] at (3.46, 4.84) {\textbf{Writable payload: $127 \times 124 = 15{,}748$ B}};
+\node[ti, text=black!85] at (3.46, 4.46) {Update (unit decay): $S \leftarrow S + \beta(v - S)$};
+\node[ti, text=black!80] at (3.46, 4.12) {$\beta = 2^{-33}$, \quad $v = (b' - b)\cdot 2^{-10}$};
+\node[ti, text=black!80] at (3.46, 3.76) {Logical zero shift: $U = 2^{-43}$ ($b \in \{0..255\}$)};
+
+% 2. Ballast cols (124-125)
+\fill[okOrange!24] (5.84, 3.22) rectangle (6.60, 6.56);
+\node[ti, rotate=90, text=okOrange!80!black] at (6.22, 4.89) {\textbf{Ballast} ($1024{\to}64$, $\mathrm{rms}=8$)};
+
+% 3. Reserved cols (126-127)
+\fill[black!9] (6.60, 3.22) rectangle (7.36, 6.56);
+\node[ti, rotate=90, text=black!65] at (6.98, 4.89) {Reserved ($2$ cols, $0$)};
+
+% 4. Row 127 blank paired query row (x in [1.08, 7.36], width = 6.28 cm)
+\fill[okGreen!16] (1.08, 2.62) rectangle (7.36, 3.22);
+\node[ti, text=okGreen!80!black] at (4.22, 2.92) {\textbf{Blank row 127:} strictly $0$ (all $128$ cols; 2-hot L2 $\Rightarrow q=u/16$)};
+
+% Outer matrix borders and internal dividers
+\draw[black!75, line width=0.65pt] (1.08, 2.62) rectangle (7.36, 6.56);
+\draw[black!60, line width=0.5pt] (5.84, 3.22) -- (5.84, 6.56);
+\draw[black!60, line width=0.5pt] (6.60, 3.22) -- (6.60, 6.56);
+\draw[okGreen!75!black, line width=0.6pt, densely dashed] (1.08, 3.22) -- (7.36, 3.22);
+
+% Host feedback & readout summary box below matrix (x in [0.06, 7.42])
+\fill[black!3] (0.06, 0.14) rectangle (7.42, 2.38);
+\draw[box, draw=black!35] (0.06, 0.14) rectangle (7.42, 2.38);
+\node[sm, anchor=north west, text=black!90] at (0.20, 2.26) {\textbf{Host-controlled interface} ($30{\times}32 = 960$ heads, Qwen4-35B-A3B):};
+\node[ti, anchor=west, text=black!85] at (0.20, 1.82) {$\bullet$ Host reads $b$, forms $d = b'-b \in [-255,255]$, drives $v = d\cdot 2^{-10}$.};
+\node[ti, anchor=west, text=black!85] at (0.20, 1.46) {$\bullet$ BF16 SiLU: $471/511$ direct preimages; $40/40$ via $2$ same-sign pulses.};
+\node[ti, anchor=west, text=black!85] at (0.20, 1.10) {$\bullet$ Query $q = u/16$ ($u = 1{-}2^{-23}$); ballast $1024{\to}64$, $\mathrm{rms} = 8$ ($\epsilon{=}10^{-6}$).};
+\node[ti, anchor=west, text=black!85] at (0.20, 0.74) {$\bullet$ Gain $2^{50}$ recovers $b'+1$ in BF16; raw capacity $15.12$\,MB ($960$ heads).};
+\node[ti, anchor=west, text=okBlue!85!black] at (0.20, 0.36) {\textbf{Scope:} non-autonomous port (credits QwenFX $\approx 4.16$ read-only layout).};
+
+% Vertical panel separator
+\draw[black!18, line width=0.5pt] (7.64, 0.12) -- (7.64, 7.58);
+
+% ==================== PANEL (b): Two Unshifted-Zero Failure Traces ====================
+\node[anchor=north west] at (7.86, 7.62) {\textbf{(b) Unshifted-zero contraction traces} \textnormal{($u = 1 - 2^{-23}$, raw BF16 $\neq 0$)}};
+
+% --- Trace 1: Fused reset 255 -> 0 ---
+\fill[okRed!7] (7.86, 5.20) rectangle (16.36, 7.14);
+\draw[box, draw=okRed!65] (7.86, 5.20) rectangle (16.36, 7.14);
+\fill[okRed] (7.86, 5.20) rectangle (8.00, 7.14);
+\node[sm, anchor=north west, text=okRed!90!black] at (8.14, 7.02) {\textbf{Trace 1: Fused reset ($255 \to 0$)} \textnormal{--- single-store cancellation error}};
+
+% Trace 1 math boxes (cleanly spaced across 8.14..16.22)
+\draw[draw=okBlue!65, fill=white, rounded corners=1.2pt, line width=0.45pt] (8.14, 5.98) rectangle (10.42, 6.62);
+\node[ti, text=okBlue!90!black] at (9.28, 6.42) {Prior: $\mathrm{RN}(255u)$};
+\node[ti, text=black!80] at (9.28, 6.14) {$= 255 - 256\cdot 2^{-23}$};
+
+\draw[-{Latex[length=1.3mm,width=0.95mm]}, black!70, line width=0.55pt] (10.42, 6.30) -- (10.74, 6.30);
+
+\draw[draw=okRed!75, fill=white, rounded corners=1.2pt, line width=0.45pt] (10.74, 5.98) rectangle (13.86, 6.62);
+\node[ti, text=okRed!90!black] at (12.30, 6.42) {$\mathrm{fma}(-255, u, \mathrm{RN}(255u))$};
+\node[ti, text=black!80] at (12.30, 6.14) {$= \mathrm{RN}(255u) - 255u$};
+
+\draw[-{Latex[length=1.3mm,width=0.95mm]}, okRed, line width=0.6pt] (13.86, 6.30) -- (14.18, 6.30);
+
+\draw[draw=okRed, fill=okRed!15, rounded corners=1.2pt, line width=0.6pt] (14.18, 5.98) rectangle (16.22, 6.62);
+\node[sm, text=okRed!95!black] at (15.20, 6.42) {\textbf{$-2^{-23}$}};
+\node[ti, text=okRed!85!black] at (15.20, 6.14) {\texttt{-0x1p-23} ($-1$ tick)};
+
+\node[ti, anchor=west, text=black!85] at (8.14, 5.66) {Separate rounded products cancel: $\mathrm{RN}(255u) + \mathrm{RN}(-255u) = 0$ (\texttt{Port.separate}).};
+\node[ti, anchor=west, text=black!80] at (8.14, 5.37) {Scores: raw BF16 $= -2^{-23} \neq 0$ (\textbf{FAIL}); $\mathrm{round}(\cdot) = 0$ \& final FP32 $= 0$ (pass).};
+
+% --- Trace 2: PCG64 0x362470 random stream ---
+\fill[okPurple!8] (7.86, 2.38) rectangle (16.36, 4.98);
+\draw[box, draw=okPurple!70!black] (7.86, 2.38) rectangle (16.36, 4.98);
+\fill[okPurple!90!black] (7.86, 2.38) rectangle (8.00, 4.98);
+\node[sm, anchor=north west, text=okPurple!85!black] at (8.14, 4.86) {\textbf{Trace 2: PCG64 \texttt{0x362470} stream} \textnormal{(Row $5$, Col $35$; compatible witness)}};
+
+% Chunk 0 box (8.14..10.22)
+\draw[draw=okBlue!60, fill=white, rounded corners=1.2pt, line width=0.45pt] (8.14, 3.74) rectangle (10.22, 4.48);
+\node[ti, text=okBlue!90!black] at (9.18, 4.28) {\textbf{Chunk 0} (idx $15$)};
+\node[ti, text=black!85] at (9.18, 3.96) {$0 \to 154$ ($+154$)};
+
+\draw[-{Latex[length=1.3mm,width=0.95mm]}, black!65, line width=0.55pt] (10.22, 4.11) -- (10.52, 4.11);
+
+% Chunk 1 collision box (10.52..16.22)
+\fill[okRed!10, rounded corners=1.5pt] (10.52, 3.66) rectangle (16.22, 4.58);
+\draw[okRed!75, densely dashed, rounded corners=1.5pt, line width=0.55pt] (10.52, 3.66) rectangle (16.22, 4.58);
+\node[ti, text=okRed!85!black, anchor=north west] at (10.64, 4.51) {\textbf{Chunk 1 same-row collision} (unrestricted prefill):};
+
+\draw[draw=okBlue!60, fill=white, rounded corners=1.2pt, line width=0.45pt] (10.64, 3.76) rectangle (13.20, 4.26);
+\node[ti, text=black!85] at (11.92, 4.01) {idx $95$: $154{\to}197$ ($+43$)};
+
+\draw[-{Latex[length=1.2mm,width=0.9mm]}, okRed, line width=0.55pt] (13.20, 4.01) -- (13.48, 4.01);
+
+\draw[draw=okRed, fill=white, rounded corners=1.2pt, line width=0.5pt] (13.48, 3.76) rectangle (16.10, 4.26);
+\node[ti, text=okRed!90!black] at (14.79, 4.01) {idx $99$: $197{\to}0$ ($-197$)};
+
+% Contraction derivation below timeline
+\node[ti, anchor=west, text=black!85] at (8.14, 3.36) {Compatible local contraction: $\mathrm{RN}(154u) + \mathrm{RN}\!\bigl(43u + \mathrm{RN}(-197u)\bigr)$};
+\node[ti, anchor=west, text=okRed!90!black] at (8.14, 3.00) {\textbf{Raw BF16 readback $= +2^{-16}$} (\texttt{+0x1p-16}, $+128$ ticks; $1.526 \times 10^{-5}$).};
+\node[ti, anchor=west, text=black!75] at (8.14, 2.62) {Matches empirical CUDA witness (\texttt{kill.json}); does not identify GPU SASS.};
+
+% --- Bottom Log-Magnitude Scale: Why Raw BF16 Fails at Floating Zero ---
+\fill[black!3] (7.86, 0.14) rectangle (16.36, 2.16);
+\draw[box, draw=black!35] (7.86, 0.14) rectangle (16.36, 2.16);
+\node[sm, anchor=north west, text=black!90] at (8.04, 2.04) {\textbf{Magnitude vs.\ BF16 zero ULP \& integer threshold} (schematic; not to scale)};
+
+% Number line x in [8.26, 16.06] at y = 1.18
+\draw[black!75, line width=0.65pt, -{Latex[length=1.4mm,width=1.0mm]}] (8.26, 1.18) -- (16.10, 1.18);
+
+% Tick 1: BF16 subnormal at 0 (2^-133) -> shifted right to 8.86 so label stays strictly inside 7.86!
+\draw[okGreen!85!black, line width=0.8pt] (8.86, 1.04) -- (8.86, 1.32);
+\fill[okGreen!85!black] (8.86, 1.18) circle (1.5pt);
+\node[ti, text=okGreen!80!black, anchor=south] at (8.86, 1.38) {$2^{-133}$};
+\node[ti, text=okGreen!80!black, anchor=north] at (8.86, 0.98) {BF16 ULP at $0$};
+
+% Break marks between 2^-133 and 2^-23
+\draw[black!55, line width=0.5pt] (10.02, 1.08) -- (10.14, 1.28);
+\draw[black!55, line width=0.5pt] (10.14, 1.08) -- (10.26, 1.28);
+
+% Tick 2: Trace 1 |-2^-23|
+\draw[okRed, line width=0.85pt] (11.42, 1.04) -- (11.42, 1.32);
+\fill[okRed] (11.42, 1.18) circle (1.7pt);
+\node[ti, text=okRed!90!black, anchor=south] at (11.42, 1.38) {\textbf{$2^{-23}$ (Trace 1)}};
+\node[ti, text=okRed!85!black, anchor=north] at (11.42, 0.98) {$1.19\times 10^{-7}$};
+
+% Tick 3: Trace 2 |+2^-16|
+\draw[okPurple!90!black, line width=0.85pt] (13.48, 1.04) -- (13.48, 1.32);
+\fill[okPurple!90!black] (13.48, 1.18) circle (1.7pt);
+\node[ti, text=okPurple!85!black, anchor=south] at (13.48, 1.38) {\textbf{$2^{-16}$ (Trace 2)}};
+\node[ti, text=okPurple!80!black, anchor=north] at (13.48, 0.98) {$1.53\times 10^{-5}$};
+
+% Tick 4: Integer rounding half-byte threshold 0.5
+\draw[okBlue, line width=0.85pt] (15.46, 1.04) -- (15.46, 1.32);
+\fill[okBlue] (15.46, 1.18) circle (1.5pt);
+\node[ti, text=okBlue!90!black, anchor=south] at (15.46, 1.38) {$0.5$ byte};
+\node[ti, text=okBlue!85!black, anchor=north] at (15.46, 0.98) {Integer score};
+
+\node[ti, anchor=west, text=black!80] at (8.04, 0.34) {Exact BF16 residuals: $\ll 0.5$ byte (integer score $0$), yet $\gg$ BF16 ULP at $0$.};
+\end{tikzpicture}
+}
+\caption{Head geometry and unshifted-zero contraction residuals for the Qwen4-35B-A3B Gated DeltaNet byte port. \textbf{(a)}~Each $128\times 128$ FP32 head ($65{,}536$\,B) stores $127\times 124=15{,}748$ writable payload bytes ($4.16154$\,B/B raw; single-session typed total: $9.125$\,B/B, Section~\ref{sec:accounting}) using a strictly all-zero paired query row (Row~127, enforcing $q=u/16$), two payload-row ballast columns ($124\text{--}125$, holding $1024\to 64$, $\mathrm{rms}=8$), and two reserved zero columns under host-supplied signed differences ($\beta=2^{-33}$, $U=2^{-43}$). \textbf{(b)}~Without the $+1$ logical-zero shift, fused cancellation at zero produces exact nonzero BF16 immediate residuals ($-2^{-23}$ on a $255\to 0$ reset; $+2^{-16}$ on the PCG64 \texttt{0x362470} Row~5, Col~35 sequence $154\to 197\to 0$ at indices $15,95,99$) that vanish under integer rounding and leave the final FP32 state exact.}
+\label{fig:port_geometry_residuals}
+\end{figure}
+
+\subsection{Head Matrix Geometry and Credited Row-Plus-Ballast Layout}
+\label{sec:geometry}
+
+Each FP32 head matrix $S\in\mathbb{R}^{128\times 128}$ occupies $128\times 128\times 4=65{,}536$\,B and is partitioned into:
+\begin{itemize}
+  \item \textbf{$127$ writable payload rows} ($r\in\{0,\dots,126\}$), each carrying $124$ writable payload columns ($c\in\{0,\dots,123\}$), $2$ ballast columns ($c\in\{124,125\}$) initialized to $1024$ to stabilize the RMS denominator at exact $8.0$ (preserved bit-exactly under $\beta=2^{-33}$ because $1024\cdot 2^{-33}=2^{-23}<2^{-15}=\mathrm{ulp}^-(1024)/2$), and $2$ reserved zero columns ($c\in\{126,127\}$), totaling $127\times 124=15{,}748$ writable bytes per head ($65{,}536/15{,}748=16{,}384/3{,}937\approx 4.161544323$\,B/B) and $960\times 15{,}748=15{,}118{,}080$ raw payload bytes across all $960$ heads.
+  \item \textbf{$1$ blank paired query row} (Row~$127$), maintained strictly at unshifted $0$ across all $128$ columns solely to pair $q_t^{\mathrm{raw}}=e_{r_t}+e_{127}$ ($\|q_t^{\mathrm{raw}}\|_2=\sqrt{2}$) so scaled L2 query normalization ($\times 1/\sqrt{128}=1/(8\sqrt{2})$) cancels $\sqrt{2}$ and yields the exact power-of-two factor $q=u/16$ on every read.
+\end{itemize}
+As credited in Section~\ref{sec:related}, this $124$-column payload plus blank partner row geometry originates in \code{QwenFX}'s read-only ROM design~\citep{agrawal2026qwenfx} (where partner row~\code{Z} held the ballast for read-only snapshots; here Row~$127$ remains strictly all-zero and each writable row $0\text{--}126$ carries its own ballast $1024$ in columns $124\text{--}125$). Making all $127\times 124$ bytes writable without expanding to $64$ or $128$\,B/B requires replacing autonomous in-model bit updates with a host-controlled signed-difference loop.
+
+\subsection{Unit-Decay Signed-Difference Update, Logical-Zero Shift, and BF16 SiLU Supply}
+\label{sec:update_protocol}
+
+At unit decay ($\alpha_t=1$) and exact one-hot key $k_t=e_r$ ($r\in\{0,\dots,126\}$), the Gated DeltaNet recurrence updates row $r$ of $S$ by
+\begin{equation}
+  S[r,\cdot] \;\leftarrow\; S[r,\cdot] + \beta\bigl(v_t - S[r,\cdot]\bigr),
+  \qquad \beta = 2^{-33}.
+  \label{eq:delta_update}
+\end{equation}
+To eliminate the floating-point zero binade on all writable payload cells, every entry $(r,c)\in\{0,\dots,126\}\times\{0,\dots,123\}$ is initialized to logical zero $U=2^{-43}$, encoding logical byte $i\in\{0,\dots,255\}$ as the shifted symbol
+\begin{equation}
+  x \;=\; (i+1)\,U \;=\; (i+1)\cdot 2^{-43} \;\in\; [2^{-43},\, 2^{-35}].
+  \label{eq:shifted_encoding}
+\end{equation}
+Row~$127$ is \emph{never} shifted and remains strictly at $0$. To overwrite byte $i$ with target byte $j\in\{0,\dots,255\}$ on row $r$, the external host executes three steps:
+\begin{enumerate}
+  \item \emph{Readback and signed difference:} Read back the stored shifted symbol $i+1$, subtract $1$ to recover $i$, and form the signed integer difference $d=j-i\in[-255,255]$.
+  \item \emph{Post-activation value supply:} Supply $v = d\cdot 2^{-10}$ (exact in BF16 for every $d\in[-255,255]$ because $|d|\le 255 < 2^8$ fits in $8$ significand bits), so $\beta v = d\cdot 2^{-43}=dU$. Whenever $d\neq 0$, the erasure term $-\beta x = -(i+1)\cdot 2^{-76}$ is at least $2^{25}\times$ smaller than $|\beta v|$ (at or below the binary32 local half-ULP of $\beta v$, with boundary ties breaking to even; worst-case ratio $2^{25}$ at $i=255$, $j=254$, $d=-1$) and vanishes under FP32 nearest-even rounding into $\beta v$, yielding $S[r,c]\leftarrow (i+1+d)U=(j+1)U$ (Section~\ref{sec:theorem}).
+  \item \emph{Distinct-address chunk scheduling:} Enqueue the pulse(s) for row $r$ through the \code{Fin 64} collision guard (Definition~\ref{def:guard}), flushing and zero-padding whenever row $r$ already appears in the active chunk or the active chunk reaches $64$ positions.
+\end{enumerate}
+
+\paragraph{Post-Activation BF16 SiLU Preimages and Two-Pulse Decomposition.}
+In \code{Qwen4-35B-A3B}, values pass through BF16 SiLU activation $\BF(z/(1+e^{-z}))$ before entering the recurrence. Exhaustive pure-Python enumeration over all $65{,}280$ finite BF16 inputs (in \code{verify\_all.py}) confirms that exactly \textbf{471/511} target increments $d\cdot 2^{-10}$ ($d\in[-255,255]$) admit a direct BF16 SiLU preimage, while all \textbf{40/40} remaining increments split into two \emph{same-sign} direct preimages $d=a+(d-a)$ with $a(d-a)>0$. Same-sign splitting keeps every intermediate byte $i+a$ strictly between $i$ and $j$, so every intermediate state stays inside $\{0,\dots,255\}$ (shifted symbol $\{1,\dots,256\}$) and obeys \code{Port.allPairs}. Operational cost accounting must therefore charge one read plus up to two write pulses (even when padded by the guard; two pulses targeting the same row $r$ automatically separate across a chunk flush). This interface is a host-driven numerical memory port, \emph{not} a tokenizer protocol and \emph{not} an autonomous language-model computer.
+
+\subsection{Query Scaling, Paired RMS Ballast, and Readout Gain}
+\label{sec:readout}
+
+During readout, the normalized query coefficient is $q = u/16$ where $u = 1 - 2^{-23} = 8{,}388{,}607/8{,}388{,}608$ (exact IEEE-754 binary32). Multiplying the shifted row state $(j+1)\cdot 2^{-43}$ by $q=u/16$ places the immediate pre-cast payload value near $(j+1)\cdot 2^{-47}$, which rounds in BF16 to exact $\mathrm{data}_c=(j+1)\cdot 2^{-47}$ (Section~\ref{sec:theorem}). Simultaneously, the all-zero paired query row (Row~$127$) contributes $0$ across all $128$ columns (enforcing $q=u/16$ via 2-hot L2-normalization), while payload row~$r$'s ballast columns $124\text{--}125$ contribute $\mathrm{ballast}=\BF(1024q)=64$ (with reserved columns $126\text{--}127$ at $0$). Across all $128$ columns, the RMS normalization denominator is
+\begin{equation}
+  \mathrm{rms} \;=\; \sqrt{\frac{2\cdot 64^2 + \sum_{c=0}^{123}\mathrm{data}_c^2}{128} + \epsilon},
+  \qquad \epsilon = 10^{-6}.
+  \label{eq:rms_ballast}
+\end{equation}
+For any heterogeneous payload row with $\mathrm{data}_c\in\{1,\dots,256\}\cdot 2^{-47}$, the payload sum of squares satisfies
+\begin{equation}
+  \sum_{c=0}^{123}\mathrm{data}_c^2 \;\le\; 124\cdot (256\cdot 2^{-47})^2 \;=\; 124\cdot 2^{-78} \;<\; 2^{-71} \;\ll\; 10^{-6} \;\ll\; 64.
+  \label{eq:hetero_rms}
+\end{equation}
+Because the binary32 half-ULP at $64$ is $2^{-18}\approx 3.81\times 10^{-6} > 10^{-6}+2^{-71}$, both the payload energy and $\epsilon=10^{-6}$ vanish under FP32 nearest-even addition into $64$, fixing $\mathrm{rms}=\sqrt{64}=8$ exactly. Dividing $\mathrm{data}_c$ by $8=2^3$ under a saturated output gate and multiplying by readout gain $2^{50}$ yields $\BF(\mathrm{data}_c/8)\cdot 2^{50}=j+1$, from which subtracting $1$ recovers $j\in\{0,\dots,255\}$. The BF16 SiLU enumeration, the uniform-row RMS check in \code{cross.cpp}, and inequality~\eqref{eq:hetero_rms} are verified numerically or on paper, \emph{not} mechanized as Lean theorems.
+
+\section{Unshifted-Zero Contraction Counterexamples}
+\label{sec:counterexamples}
+
+We now show explicitly why unrestricted unshifted chunked prefill fails Score~1 (raw immediate BF16 readback) while silently passing Scores~2 and~3. Working in recovered byte units discretized into integer ticks of $2^{-23}$\,byte, write $u = 8{,}388{,}607$ ticks so $u+1=2^{23}$ (\code{Port.coeff}). Every product of a byte magnitude in $[128,256)$ with $u$ lies in the binary32 binade $[128,256)$ whose spacing is $2^{-16}$\,byte $=128$ ticks. Let $\RN(n,s)$ denote integer-lattice round-to-nearest-even to multiples of $s$.
+
+\begin{example}[Single-store fused reset, $255\to 0$]
+\label{ex:reset}
+Suppose an unshifted cell holds $255$ and receives reset increment $d=-255$ in the same query evaluation (archived in \code{evidence/ulp.json} as \code{solved = [255.0, -255.0]}). The rounded prior product is
+\[
+  \mathrm{first} \;=\; \RN(255u,\,128) \;=\; 255\cdot 2^{23} - 256 \quad\text{(\code{Port.product})},
+\]
+because $255u = 255\cdot 2^{23} - 255$ sits $1$ tick above the even grid point $255\cdot 2^{23}-256$. If the negative innovation product is rounded separately, sign symmetry forces exact cancellation: $\RN(255u,\,128) + \RN(-255u,\,128) = 0$ (\code{Port.separate}). If instead the compiler or hardware fuses the negative product with the already-rounded prior via $\fma(-255,u,\mathrm{first})=\mathrm{first}-255u$, the exact tick difference is
+\begin{equation}
+  \mathrm{reset} \;=\; (255\cdot 2^{23}-256) - (255\cdot 2^{23}-255) \;=\; -1\text{ tick} \;=\; -2^{-23}
+  \quad\text{(\code{Port.resetRead})}.
+  \label{eq:reset_trace}
+\end{equation}
+\end{example}
+
+\begin{example}[Deterministic \code{PCG64} \code{0x362470} stream, Row~5, Col~35]
+\label{ex:random}
+Generate $100{,}000$ row indices uniformly in $\{0,\dots,126\}$ (\code{int32}) followed by $100{,}000\times 124$ uniform bytes (\code{uint8}) using NumPy-compatible \code{SeedSequence(0x362470)} and \code{PCG64} (reproduced bit-for-bit in pure stdlib Python by \code{verify\_all.py}). Within the initial $100$ stores, Row~5 appears at indices $15$ (Chunk~0), $95$ (Chunk~1), and $99$ (Chunk~1), with Column~35 taking values $154\to 197\to 0$ (increments $+154,+43,-197$; Figure~\ref{fig:port_geometry_residuals}(b)). Under the compatible local contraction $\RN(154u) + \RN(43u + \RN(-197u))$ in Chunk~1:
+\begin{align}
+  \mathrm{start} &= \RN(154u,\,128) = 154\cdot 2^{23} - 128 && \text{(\code{Port.entry})}, \label{eq:rnd1}\\
+  \mathrm{lastTerm} &= \RN(-197u,\,128) = -197\cdot 2^{23} + 256 && \text{(\code{Port.negative})}, \label{eq:rnd2}\\
+  \mathrm{localDot} &= \RN(43u + \mathrm{lastTerm},\,128) = -154\cdot 2^{23} + 256 && \text{(\code{Port.chunk})}, \label{eq:rnd3}\\
+  \mathrm{randomZero} &= \mathrm{start} + \mathrm{localDot} = +128\text{ ticks} = +2^{-16} && \text{(\code{Port.secondRead})}. \label{eq:rnd4}
+\end{align}
+\end{example}
+
+Table~\ref{tab:counterexamples} summarizes both unshifted-zero traces across the first three evaluation scores alongside their Lean~4.37.0 theorem witnesses.
+
+\begin{table}[htbp]
+\centering
+\caption{Score divergence on the unshifted-zero contraction counterexamples ($u=1-2^{-23}$). Both residuals survive BF16 casting unchanged yet pass integer rounding and final-state checks.}
+\label{tab:counterexamples}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{L{2.55cm} l l l l Y}
+\toprule
+\textbf{Unshifted Trace} & \textbf{Contraction Expression} & \textbf{Score 1 (BF16)} & \textbf{Score 2} & \textbf{Score 3} & \textbf{Lean~4 Witnesses (\code{Port.*})} \\
+\midrule
+Fused reset ($255{\to}0$) & $\fma(-255,u,\RN(255u))$ & $-2^{-23}$ (\textbf{FAIL}) & $0$ (pass) & $0$ (pass) & \code{coeff}, \code{product}, \code{resetRead}, \code{resetScored}, \code{endReset} \\
+Separate reset ($255{\to}0$) & $\RN(255u)+\RN(-255u)$ & $0$ (pass) & $0$ (pass) & $0$ (pass) & \code{separate}, \code{endReset} \\
+\code{0x362470} ($154{\to}197{\to}0$) & $\RN(154u)+\RN(43u{+}\RN(-197u))$ & $+2^{-16}$ (\textbf{FAIL}) & $0$ (pass) & $0$ (pass) & \code{entry}, \code{negative}, \code{chunk}, \code{secondRead}, \code{secondScored}, \code{endRandom} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{remark}[Compatibility versus hardware trace, BF16 representability, and distinct streams]
+\label{rem:compatibility}
+Three distinctions are essential:
+\begin{enumerate}
+  \item \emph{Mathematical compatibility, not SASS identification:} Example~\ref{ex:random} matches the exact $+2^{-16}=1.52587890625\times 10^{-5}$ residual logged at index~$99$, Row~5, Col~35 in archived CUDA output (\code{evidence/kill.json}), witnessing that standard FP32 contraction reproduces the observation; it does \emph{not} identify the exact GPU PTX/SASS instruction sequence executed on hardware.
+  \item \emph{BF16-representable and far larger than floating-point ULP at zero:} Both $-2^{-23}$ and $+2^{-16}$ are exact powers of two and therefore survive the FP32-to-BF16 cast with zero attenuation. They are small relative to one byte ($\ll 0.5$\,byte), so nearest-integer rounding scores both as $0$ (\code{Port.resetScored}, \code{Port.secondScored}) and the exact final-state sums vanish ($0+255-255=0$, $154+43-197=0$; \code{Port.endReset}, \code{Port.endRandom}). Yet they are \emph{not} smaller than the floating-point ULP at zero: BF16 subnormals reach $2^{-133}$, leaving $110$ to $117$ binary orders of magnitude above zero's spacing (Figure~\ref{fig:port_geometry_residuals}(b), bottom schematic).
+  \item \emph{Distinct schedules produce distinct residuals:} Separate repeated-row burst schedules exhibit negative residuals under different update patterns---including $-3.814697265625\times 10^{-6}=-2^{-18}$ (maximum magnitude $4.697\times 10^{-5}$) in archived \code{evidence/burst.log} and $-2^{-16}$ in a separate unbundled inherited repeated-row stream (distinct from Example~\ref{ex:random}); shifting logical zero off $0$ removes the zero-binade singularity uniformly rather than patching a single sign or schedule.
+\end{enumerate}
+\end{remark}
+
+\section{Guarded Shifted-Symbol Contract and Machine-Checked Proofs}
+\label{sec:theorem}
+
+We now present the sufficient contract combining $+1$ symbol shifting with a distinct-row \code{Fin 64} chunk guard (Figure~\ref{fig:shifted_contract_ablations}(a)), separating the paper matrix-to-scalar reduction from the machine-checked pure-\code{Init} Lean~4.37.0 theorems.
+
+\begin{figure}[htbp]
+\centering
+\definecolor{okBlue}{HTML}{0072B2}%
+\definecolor{okGreen}{HTML}{009E73}%
+\definecolor{okOrange}{HTML}{E69F00}%
+\definecolor{okRed}{HTML}{D55E00}%
+\definecolor{okPurple}{HTML}{CC79A7}%
+\definecolor{okSky}{HTML}{56B4E9}%
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\fontsize{6.8}{8.1}\selectfont,
+  x=1cm, y=1cm,
+  every node/.style={inner sep=0pt},
+  sm/.style={font=\sffamily\fontsize{6.0}{7.2}\selectfont},
+  ti/.style={font=\sffamily\fontsize{5.3}{6.4}\selectfont},
+  box/.style={draw=black!45, line width=0.5pt, rounded corners=1.5pt}
+]
+% ==================== PANEL (a): Guarded Shifted-Symbol Contract ====================
+\node[anchor=north west] at (0.00, 7.62) {\textbf{(a) Guarded shifted-symbol contract} \textnormal{(Lean 4.37.0 + C++20)}};
+
+% Top 3-stage pipeline (x in [0.06, 8.18], y in [5.56, 7.06])
+\draw[draw=okBlue, fill=okSky!14, rounded corners=1.5pt, line width=0.6pt] (0.06, 5.56) rectangle (2.50, 7.06);
+\node[sm, text=okBlue!95!black] at (1.28, 6.80) {\textbf{1. Shifted symbols}};
+\node[ti, text=black!85] at (1.28, 6.44) {$x = i{+}1 \in \{1..256\}$};
+\node[ti, text=black!75] at (1.28, 6.10) {$0 \mapsto U = 2^{-43}$};
+\node[ti, text=okBlue!85!black] at (1.28, 5.76) {No zero binade};
+
+\draw[-{Latex[length=1.3mm,width=0.95mm]}, black!70, line width=0.6pt] (2.50, 6.31) -- (2.82, 6.31);
+
+\draw[draw=okGreen!85!black, fill=okGreen!12, rounded corners=1.5pt, line width=0.6pt] (2.82, 5.56) rectangle (5.46, 7.06);
+\node[sm, text=okGreen!85!black] at (4.14, 6.80) {\textbf{2. \texttt{Fin 64} guard}};
+\node[ti, text=black!85] at (4.14, 6.44) {Flush on repeat or $64$};
+\node[ti, text=black!75] at (4.14, 6.10) {Zero-key/val/$\beta$ pad};
+\node[ti, text=okGreen!80!black] at (4.14, 5.76) {Off-diag dot $= 0$};
+
+\draw[-{Latex[length=1.3mm,width=0.95mm]}, black!70, line width=0.6pt] (5.46, 6.31) -- (5.78, 6.31);
+
+\draw[draw=okBlue, fill=okBlue!12, rounded corners=1.5pt, line width=0.6pt] (5.78, 5.56) rectangle (8.18, 7.06);
+\node[sm, text=okBlue!95!black] at (6.98, 6.80) {\textbf{3. Scalar invariant}};
+\node[ti, text=black!85] at (6.98, 6.44) {\texttt{guarded}, \texttt{allPairs}};
+\node[ti, text=black!75] at (6.98, 6.10) {FP32 state exact};
+\node[ti, text=okBlue!85!black] at (6.98, 5.76) {BF16 readback exact};
+
+% Middle diagram: Local-Binade BF16 Cell Margin (x in [0.06, 8.18], y in [2.16, 5.26])
+\fill[black!3] (0.06, 2.16) rectangle (8.18, 5.26);
+\draw[box, draw=black!35] (0.06, 2.16) rectangle (8.18, 5.26);
+\node[sm, anchor=north west, text=black!90] at (0.20, 5.14) {\textbf{Directional local-binade BF16 cell} \textnormal{($2^{-56}$\,B ticks around $y{\cdot}2^{56}$)}};
+
+% Visual interval bar centered at x = 4.12, y in [3.26, 3.88]
+% Outer safe BF16 open half-gap interval: [0.68, 7.56] (half-width = 3.44 cm represents 2^47 ticks)
+\fill[okGreen!18] (0.68, 3.26) rectangle (7.56, 3.88);
+\draw[okGreen!80!black, line width=0.65pt, densely dashed] (0.68, 3.16) -- (0.68, 4.02);
+\draw[okGreen!80!black, line width=0.65pt, densely dashed] (7.56, 3.16) -- (7.56, 4.02);
+
+% Inner error window drawn to TRUE linear scale: 3.44 * 6e12 / 1.4074e14 = 0.147 cm half-width
+\fill[okBlue!72] (3.97, 3.26) rectangle (4.27, 3.88);
+\draw[black!85, line width=0.7pt] (4.12, 3.14) -- (4.12, 4.30);
+
+% Axis line
+\draw[black!65, line width=0.5pt] (0.38, 3.57) -- (7.86, 3.57);
+
+% Clean non-overlapping labels above & below bar
+\node[ti, text=black!90, anchor=south] at (4.12, 4.38) {\textbf{Target $y\cdot 2^{56}$ ($y = j{+}1$)}};
+\node[ti, text=okGreen!80!black, anchor=south] at (2.10, 3.98) {Min half-gap ($1.41{\times}10^{14}$)};
+\node[ti, text=okGreen!80!black, anchor=south] at (6.14, 3.98) {Min half-gap ($1.41{\times}10^{14}$)};
+\node[ti, text=okGreen!80!black, anchor=north] at (0.68, 3.10) {$-2^{47}$ ticks};
+\node[ti, text=okGreen!80!black, anchor=north] at (7.56, 3.10) {$+2^{47}$ ticks};
+
+% Arrow pointing cleanly to the narrow blue error window
+\draw[-{Latex[length=1.2mm,width=0.9mm]}, okBlue!90!black, line width=0.55pt] (4.12, 2.82) -- (4.12, 3.22);
+\node[ti, text=okBlue!90!black, anchor=north] at (4.12, 2.76) {\textbf{Error $|r| \le 6{\times}10^{12}$ ticks} (\texttt{window}; true scale, \textbf{$23.5\times$ margin})};
+\node[ti, text=black!80, anchor=west] at (0.20, 2.32) {Any grids $a,b,c$ with $s \le 2^{-15}$\,B $\Rightarrow$ exact BF16 (\texttt{bfAligned}, \texttt{cell}).};
+
+% Bottom C++20 verification strip (x in [0.06, 8.18], y in [0.14, 1.94])
+\fill[okBlue!7] (0.06, 0.14) rectangle (8.18, 1.94);
+\draw[box, draw=okBlue!70] (0.06, 0.14) rectangle (8.18, 1.94);
+\node[sm, anchor=north west, text=okBlue!95!black] at (0.20, 1.82) {\textbf{Independent C++20 IEEE-754 check} (\texttt{-ffp-contract=off}, ASan+UBSan):};
+\node[ti, anchor=west, text=black!85] at (0.20, 1.38) {$\bullet$ Exhaustive \textbf{$65{,}536/65{,}536$} ordered pairs $(i,j) \in \{0..255\}^2$ (both ISAs).};
+\node[ti, anchor=west, text=black!85] at (0.20, 1.02) {$\bullet$ All \textbf{$3$ contraction orders}: \texttt{q*x+q*d}, \texttt{fma(q,d,q*x)}, \texttt{fma(q,x,q*d)}.};
+\node[ti, anchor=west, text=black!85] at (0.20, 0.66) {$\bullet$ Both state groupings, RMS $=8$, traces \texttt{-0x1p-23} \& \texttt{+0x1p-16}; $0$ hits.};
+\node[ti, anchor=west, text=black!75] at (0.20, 0.30) {Dual-ISA parity (full replay): \texttt{x86\_64} ($68.8$\,s) $=$ \texttt{aarch64} ($95.5$\,s), $27/27$ mut.};
+
+% Vertical panel separator
+\draw[black!18, line width=0.5pt] (8.42, 0.12) -- (8.42, 7.58);
+
+% ==================== PANEL (b): Archived Historical CUDA/CPU Ablations ====================
+\node[anchor=north west] at (8.64, 7.62) {\textbf{(b) Archived single-host ablations} \textnormal{(\texttt{fla=false}, \texttt{tf32=false})}};
+
+% Plot frame x in [11.68, 16.28], y in [1.78, 7.06]
+\draw[black!70, line width=0.55pt] (11.68, 1.78) rectangle (16.28, 7.06);
+
+% Vertical grid lines & x-axis ticks: 0, 10, 100, 1k, 10k
+\foreach \lbl/\xv in {0/11.78, 10/12.82, 10^2/13.78, 10^3/14.78, 10^4/15.78} {
+  \draw[black!12, line width=0.35pt] (\xv, 1.78) -- (\xv, 7.06);
+  \draw[black!70, line width=0.5pt] (\xv, 1.70) -- (\xv, 1.78);
+  \node[ti, anchor=north] at (\xv, 1.63) {$\lbl$};
+}
+\node[ti, anchor=north] at (13.98, 1.32) {Wrong immediate outputs / bad tokens ($\log_{10}(1{+}\text{count})$ scale)};
+
+% Group 1: Reset sweep
+\node[ti, anchor=east, text=black!85] at (11.58, 6.70) {\textbf{Reset sweep} ($256$ st)};
+\node[ti, anchor=east, text=black!65] at (11.58, 6.46) {CUDA unshifted};
+\fill[okRed!85] (11.78, 6.44) rectangle (15.98, 6.74);
+\node[ti, text=white, anchor=east] at (15.90, 6.59) {\textbf{15{,}872}};
+
+\draw[black!12, line width=0.4pt] (8.66, 6.20) -- (16.28, 6.20);
+
+% Group 2: 100k prefill
+\node[ti, anchor=east, text=black!85] at (11.58, 5.88) {\textbf{100k prefill} (unrestr.)};
+\node[ti, anchor=east, text=black!65] at (11.58, 5.64) {CUDA ($0$ rnd / $0$ final)};
+\fill[okRed!85] (11.78, 5.62) rectangle (15.33, 5.90);
+\node[ti, text=okRed!90!black, anchor=west] at (15.40, 5.76) {\textbf{3{,}526}};
+
+\node[ti, anchor=east, text=okGreen!80!black] at (11.58, 5.28) {\textbf{Guarded} ($459{,}456$ pos)};
+\fill[okGreen!85!black] (11.74, 5.16) rectangle (11.86, 5.42);
+\node[ti, text=okGreen!80!black, anchor=west] at (11.98, 5.29) {\textbf{0} errors (exact)};
+
+\draw[black!12, line width=0.4pt] (8.66, 5.00) -- (16.28, 5.00);
+
+% Group 3: High-amp module
+\node[ti, anchor=east, text=black!85] at (11.58, 4.72) {\textbf{High-amp} ($512$ pos)};
+\node[ti, anchor=east, text=black!65] at (11.58, 4.48) {CUDA unsafe};
+\fill[okRed!85] (11.78, 4.46) rectangle (15.61, 4.74);
+\node[ti, text=white, anchor=east] at (15.53, 4.60) {\textbf{6{,}820}};
+
+\node[ti, anchor=east, text=okGreen!80!black] at (11.58, 4.14) {\textbf{Guarded} ($2{,}560$ pos)};
+\fill[okGreen!85!black] (11.74, 4.02) rectangle (11.86, 4.28);
+\node[ti, text=okGreen!80!black, anchor=west] at (11.98, 4.15) {\textbf{0} errors (exact)};
+
+\draw[black!12, line width=0.4pt] (8.66, 3.86) -- (16.28, 3.86);
+
+% Group 4: 1024x64 burst CPU*
+\node[ti, anchor=east, text=black!85] at (11.58, 3.58) {\textbf{Burst $1024{\times}64$} (CPU*)};
+\node[ti, anchor=east, text=black!65] at (11.58, 3.34) {Unshifted ($65{,}536$ tok)};
+\fill[okOrange!90!black] (11.78, 3.32) rectangle (15.63, 3.60);
+\node[ti, text=white, anchor=east] at (15.55, 3.46) {\textbf{7{,}121}};
+
+\node[ti, anchor=east, text=okGreen!80!black] at (11.58, 3.00) {\textbf{Shifted $+1$} (CPU*)};
+\fill[okGreen!85!black] (11.74, 2.88) rectangle (11.86, 3.14);
+\node[ti, text=okGreen!80!black, anchor=west] at (11.98, 3.01) {\textbf{0} bad tokens};
+
+\draw[black!12, line width=0.4pt] (8.66, 2.72) -- (16.28, 2.72);
+
+% Group 5: 1024x64 burst CUDA
+\node[ti, anchor=east, text=black!85] at (11.58, 2.46) {\textbf{Burst $1024{\times}64$} (CUDA)};
+\node[ti, anchor=east, text=black!65] at (11.58, 2.22) {Unshifted (\texttt{burst.log})};
+\fill[okRed!85] (11.78, 2.20) rectangle (15.54, 2.48);
+\node[ti, text=white, anchor=east] at (15.46, 2.34) {\textbf{5{,}814}};
+
+\node[ti, anchor=east, text=okGreen!80!black] at (11.58, 1.94) {\textbf{Shifted $+1$} (CUDA)};
+\fill[okGreen!85!black] (11.74, 1.82) rectangle (11.86, 2.06);
+\node[ti, text=okGreen!80!black, anchor=west] at (11.98, 1.94) {\textbf{0} bad tokens};
+
+% Bottom fence box in Panel (b)
+\fill[black!3] (8.64, 0.14) rectangle (16.36, 1.06);
+\draw[box, draw=black!35] (8.64, 0.14) rectangle (16.36, 1.06);
+\node[ti, anchor=west, text=black!85] at (8.78, 0.86) {\textbf{Sufficiency only:} guard alone passed 100k CUDA; shift passed burst.};
+\node[ti, anchor=west, text=black!75] at (8.78, 0.58) {Neither control is proved necessary. All bars are \textbf{archived single-host}};
+\node[ti, anchor=west, text=black!75] at (8.78, 0.30) {historical receipts (*CPU inherited; CUDA in \texttt{evidence/}), not re-run.};
+\end{tikzpicture}
+}
+\caption{Guarded shifted-symbol contract and archived single-host module ablations. \textbf{(a)}~Shifting logical bytes to $x=i+1\in\{1,\dots,256\}$ and flushing on collision or chunk length $64$ (\texttt{Fin 64}) bounds total query error by $|r|\le 6\times 10^{12}$ ticks ($2^{-56}$\,byte units), giving a $23.5\times$ safety margin inside the minimum BF16 half-gap ($2^{47}$ ticks); independent C++20 ASan+UBSan execution verifies all $65{,}536$ ordered byte pairs (two state-grouping checks and three query-order checks per pair) on both CPU ISAs. \textbf{(b)}~Archived single-host PyTorch/CUDA and CPU ablations (\texttt{fla=false}, \texttt{tf32=false}, not re-executed by the offline verifier) illustrate how unrestricted prefill and unshifted bursts incur thousands of raw pre-score errors that drop to $0$ under the guard or shift.}
+\label{fig:shifted_contract_ablations}
+\end{figure}
+
+\subsection{Paper Matrix-to-Scalar Reduction and Chunk Induction (Outside Lean)}
+\label{sec:paper_reduction}
+
+\begin{definition}[\code{Fin 64} Distinct-Address Collision Guard]
+\label{def:guard}
+Given a stream of host writes $(r_m, v_m)$ with $r_m\in\{0,\dots,126\}$, accumulate writes into a chunk buffer of length at most $64$. Before inserting $(r_m,v_m)$, if $r_m$ already appears in the active buffer or the buffer already holds $64$ entries, flush the active buffer in order as a $64$-position chunk---padding any remaining positions up to $64$ with zero key ($k_t=\mathbf{0}$, modeled as \code{none}), zero value ($v_t=\mathbf{0}$), and zero write gate ($\beta_t=0$)---and start a new buffer with $(r_m,v_m)$. At end of stream, flush any remaining nonempty active buffer in the same manner (zero-padding remaining positions up to $64$).
+\end{definition}
+
+\begin{proposition}[Matrix-to-scalar reduction and multi-chunk induction --- paper bridge]
+\label{prop:reduction}
+Assume exact one-hot keys $k_t=e_{r_t}$, write gate $\beta_t=\beta=2^{-33}$, and post-activation values $v_{t,c}=(j-i)2^{-10}$ (for intended byte transition $i\to j$ on each payload column $c$, with $v_{t,c}=0$ on columns $124\text{--}127$) on every live position, zero-key/zero-value/zero-$\beta$ padding, unit decay ($\alpha_t=1$), query coefficient $q=u/16$, a strictly all-zero blank paired query row (Row~$127$), payload-row ballast $1024$ in columns $124\text{--}125$ of rows $0\text{--}126$, and an initial FP32 state whose payload entries $(r,c)\in\{0,\dots,126\}\times\{0,\dots,123\}$ all lie in $\{1,\dots,256\}\cdot U$. Under Definition~\ref{def:guard} (including the end-of-stream flush of any nonempty buffer):
+\begin{enumerate}
+  \item Every pair of distinct positions $t\neq v$ inside a $64$-position chunk satisfies $\langle k_t,k_v\rangle = 0$ (formalized in Lean by \code{Port.offDiag} and \code{Port.pad}), while every live position satisfies $\langle k_t,k_t\rangle = 1$ (\code{Port.diag}).
+  \item Consequently, the strictly lower-triangular intra-chunk coupling matrix $A_{t,v}=\beta_t\langle k_t,k_v\rangle$ ($v<t$) in the chunkwise WY Gated DeltaNet solve~\citep{yang2024deltanet,yang2025gateddeltanet} vanishes identically ($A=0$), so $(I+A)^{-1}=I$.
+  \item Because Row~$127$ remains strictly all-zero and unaddressed rows receive zero outer-product contribution, each live position $t$ writes and queries strictly its own row $r_t$ with exactly two terms per payload column $c$: its prior FP32 cell $x=(i+1)U$ and its single signed FP32 innovation $\Delta_{t,c}=\RN(\beta v_{t,c}-\beta x)$, which equals $(j-i)U$ for $j\neq i$ (\code{Port.delta}) and $-\beta x=-(i+1)\cdot 2^{-76}$ for $j=i$ (\code{Port.inner} at $d=0$, absorbed by \code{Port.state}). Every unaddressed coordinate and every payload-row ballast column ($1024\cdot 2^{-33}<2^{-15}$) carries unchanged.
+  \item By induction over all flushed chunks (including the final end-of-stream flush), if the scalar transition preserves exact FP32 state $S[r_t,c]=(j+1)U$, then every subsequent chunk begins with the exact intended FP32 payload on all $127\times 124$ cells.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}[Paper bridge proof]
+Let $K\in\mathbb{R}^{64\times 128}$ stack the chunk keys $k_t^\top$ for $t\in\{0,\dots,63\}$. By Definition~\ref{def:guard}, any two distinct live slots $t\neq v$ hold distinct indices $r_t\neq r_v\in\{0,\dots,126\}$, so $k_t^\top k_v=e_{r_t}^\top e_{r_v}=0$; padded slots have $k_t=\mathbf{0}$, so $k_t^\top k_v=0$ for all $v$. Hence $A=\mathrm{strictLower}(\mathrm{diag}(\beta)\,KK^\top)=0$ and $(I+A)^{-1}=I$. Substituting $(I+A)^{-1}=I$ into the chunkwise WY equations at $\alpha_t=1$ decouples every slot: for each live slot $t$ (with $\beta_t=2^{-33}$ and $v_{t,c}=(j-i)2^{-10}$), the solved chunk innovation vector is $\boldsymbol{\Delta}_t = \beta(v_t - S_0[r_t,\cdot])$ (whose scalar FP32 component $\Delta_{t,c}=\RN(\beta v_{t,c}-\beta x)$ equals $(j-i)U$ for $j\neq i$ and $-\beta x$ for $j=i$), while padded slots have $\boldsymbol{\Delta}_t=\mathbf{0}$. The immediate query output at slot $t$ using $q_t = q\,e_{r_t} + q\,e_{127}$ reduces on payload columns to $q\,S_0[r_t,\cdot] + q\,\boldsymbol{\Delta}_t$ (since $S_0[127,c]=0$ and $q_t^\top k_v=0$ for $v<t$), and the chunk-end state is $S_1 = S_0 + \sum_{t=0}^{63} k_t \boldsymbol{\Delta}_t^\top$, modifying row $r_t$ by $+\boldsymbol{\Delta}_t$ and leaving every unaddressed row, every ballast entry $1024$, and Row~$127$ bitwise unchanged. Flushing any nonempty final buffer at end of stream and applying the scalar FP32 invariant $S_1[r_t,c]=(j+1)U$ closes the induction across all chunks.
+\end{proof}
+
+\noindent\textbf{Explicit Boundary Fence.}
+Proposition~\ref{prop:reduction} and its proof are \emph{paper arguments}. The module \code{repro/\allowbreak lean/\allowbreak Port.lean} mechanizes the one-hot dot isolation and the single-transition scalar rounding invariants below; it does \emph{not} formalize PyTorch, Hugging Face \code{transformers}, a $128\times 128$ matrix compiler, or a GPU kernel.
+
+\subsection{Verbatim Top-Level Lean~4.37.0 Theorem Statements}
+\label{sec:verbatim_lean}
+
+The zero-dependency pure-\code{Init} module \code{repro/lean/Port.lean} ($202$ lines, Lean~4.37.0) establishes the following two top-level contracts (reproduced verbatim from lines 169--171 and 192--196):
+
+\smallskip
+\noindent\colorbox{black!3}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{\ttfamily\footnotesize\raggedright
+theorem allPairs (i j : Fin 256) (a b c : Grid) :\\
+\hspace*{1.0em}readOut (query (enc i) (enc j - enc i) a b c) (enc j) = (j.val + (1:Int))*72057594037927936 $\wedge$\\
+\hspace*{1.0em}store (enc i) (enc j - enc i) = (j.val + (1:Int))*8589934592\\[0.45em]
+theorem guarded (k : Fin 64 $\to$ Key) (h : Guard k) (t : Fin 64) (live : k t $\neq$ none)\\
+\hspace*{1.0em}(i j : Fin 256) (a b c : Grid) :\\
+\hspace*{1.0em}($\forall$ v, dot (k t) (k v) = if t = v then 1 else 0) $\wedge$\\
+\hspace*{1.0em}readOut (query (enc i) (enc j - enc i) a b c) (enc j) = (j.val + (1:Int))*72057594037927936 $\wedge$\\
+\hspace*{1.0em}store (enc i) (enc j - enc i) = (j.val + (1:Int))*8589934592}}
+\smallskip
+
+Here \code{enc i := i.val + 1}, \code{8589934592} $=2^{33}$ ($1$\,byte in $2^{-33}$-byte state-update ticks), \code{72057594037927936} $=2^{56}$ ($1$\,byte in $2^{-56}$-byte query ticks), \code{Key := Option (Fin 127)}, and \code{Guard k} asserts that distinct chunk slots with live keys address distinct rows ($\forall\,i\,j,\; i\neq j \to k\,i\neq \mathrm{none} \to k\,i\neq k\,j$).
+
+\subsection{Local-Binade Scalar Rounding Proof Mechanics}
+\label{sec:proof_mechanics}
+
+Every rounding step in \code{Port.lean} uses exact integer-lattice nearest-even rounding \code{rn n s} with half-spacing bound $-s\le 2(\mathrm{rn}(n,s)-n)\le s$ (\code{Port.err}). Write $x=i+1\in[1,256]$, $y=j+1\in[1,256]$ (\code{Port.limits}), and $d=y-x$.
+
+\paragraph{1. Exact FP32 State Update ($2^{-33}$-byte ticks).}
+Around any positive integer byte $z\in[1,256]$, FP32 binade spacing in $2^{-33}$-byte ticks depends on whether a perturbation $r$ moves upward or downward from $z$ when $z$ is a power of two. The directional binade helper \code{step z r} selects the exact local spacing via $t=2z-1$ if $r<0$ and $t=2z$ otherwise, yielding $512\le \mathrm{step}(z,r)\le 262{,}144$ (\code{Port.spacing}). Because every integer center $z\cdot 2^{33}$ sits on an \emph{even} FP32 grid index, translating by $z\cdot 2^{33}$ preserves nearest-even parity. For any $x\in[1,256]$ and $s\ge 512$, the perturbation $-x$ satisfies $2|-x|\le 512\le s$, with the boundary tie ($x=256,s=512$) breaking to even index $0$; hence \code{Port.tiny} establishes $\mathrm{rn}(-x,s)=0$. Therefore: (i)~for $d\neq 0$, \code{inner x d} evaluates to exact $d\cdot 2^{33}$ (\code{Port.delta}), so \code{store x d} has zero residual and equals $(x+d)\cdot 2^{33}$; and (ii)~for $d=0$, \code{inner x 0} evaluates to $-x$, absorbed by $\mathrm{rn}(-x,\mathrm{step}(x,-x))=0$ inside \code{store}, again yielding $x\cdot 2^{33}$ (\code{Port.state}). Thus FP32 final state equality holds across all $65{,}536$ ordered byte pairs.
+
+\paragraph{2. Immediate BF16 Readout ($2^{-56}$-byte ticks) and $23.5\times$ Cell Margin.}
+In query arithmetic ($q=u/16$ in $2^{-56}$-byte ticks), every unrounded product $x\cdot 2^{33}\cdot 8{,}388{,}607$ and $\mathrm{inner}(x,d)\cdot 8{,}388{,}607$ lies on the $2^{-56}$-byte lattice. Structure \code{Grid} permits \emph{any} three positive spacings $a,b,c\le 2^{41}=2{,}199{,}023{,}255{,}552$ ticks ($=2^{-15}$\,byte), covering all binary32 binades below $512$\,bytes and admitting $s=1$ for omitted intermediate rounding (single-FMA contractions and subunit results with finer IEEE-754 spacing than one tick). Theorem \code{Port.window} bounds the total deviation $r = \mathrm{query}(x,y-x,a,b,c)-y\cdot 2^{56}$ by
+\begin{equation}
+  |r| \;\le\; 6\times 10^{12}\text{ ticks}
+  \quad\Bigl(\text{since } 256\cdot 2^{33} + 256\cdot 8{,}388{,}607 + \tfrac{3}{2}\cdot 2^{41} < 5.50\times 10^{12}\Bigr).
+  \label{eq:window_bound}
+\end{equation}
+Because BF16 drops $16$ mantissa bits relative to binary32, local BF16 spacing is $\mathrm{bfGap}(y,r)=\mathrm{step}(y,r)\cdot 2^{39}$ ($2^{39}=549{,}755{,}813{,}888$). The minimum BF16 half-gap over $y\in\{1,\dots,256\}$ is
+\begin{equation}
+  \tfrac{1}{2}\cdot 512\cdot 2^{39} \;=\; 2^{47} \;=\; 140{,}737{,}488{,}355{,}328\text{ ticks}
+  \;=\; 23.4562\times \bigl(6\times 10^{12}\bigr).
+  \label{eq:bf16_margin}
+\end{equation}
+Since $|r|\le 6\times 10^{12}<2^{47}$, the query cannot cross any BF16 binade boundary other than at $y$ itself (when $y$ is a power of two), where $\mathrm{sgn}(r)$ selects the exact local side; \code{readOut n y} thus models local hardware BF16 rounding rather than an oracle decoder. Theorems \code{Port.bfAligned} ($\mathrm{bfGap}(y,r)\mid y\cdot 2^{56}$) and \code{Port.cell} (any $n$ inside $(-s<2(n-z)<s)$ rounds to $z$ even on odd BF16 significands, using absolute coordinates) yield \code{Port.immediate}, \code{Port.allPairs}, and \code{Port.guarded}. Final state equality holds in FP32, whereas immediate readout equality holds \emph{after} BF16 casting, not on the pre-cast FP32 dot.
+
+\subsection{Anti-Inflation Theorem Decomposition and Proof-Boundary Register}
+\label{sec:anti_inflation}
+
+Table~\ref{tab:lean_decomposition} decomposes all $27$ audited public theorems in \code{Port.lean} ($202$ lines, \code{packages = []}, $19$ non-theorem declarations: $17$ \code{def}, $1$ \code{structure}, $1$ \code{abbrev}; zero \code{sorry}, \code{admit}, \code{axiom}, \code{native\_decide}, \code{unsafe}, or \code{Float}). Exactly $12/27$ ($44.4\%$) are concrete \code{by decide} integer counterexample identities, $11$ are general scalar rounding/invariant theorems, and $4$ establish one-hot guard isolation and the combined contract. All $27$ axiom footprints in \code{Audit.lean} stay strictly inside Lean's three standard axioms ($14$ none, $2$ \code{propext}, $11$ standard $3$).
+
+\begin{table}[htbp]
+\centering
+\caption{Anti-inflation decomposition of all $27$ audited public theorems in \code{Port.lean} (pure-\code{Init} Lean~4.37.0, \code{packages=[]}) and explicit proof boundaries outside the Lean TCB.}
+\label{tab:lean_decomposition}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{L{3.55cm} r Y L{4.10cm}}
+\toprule
+\textbf{Theorem Category} & \textbf{Count} & \textbf{Exact Declarations (\code{Port.*})} & \textbf{Axioms / Mutants} \\
+\midrule
+A. General scalar rounding \& invariants & $11$ ($40.7\%$) & \code{err}, \code{spacing}, \code{tiny}, \code{delta}, \code{state}, \code{window}, \code{cell}, \code{bfAligned}, \code{immediate}, \code{limits}, \code{allPairs} & \code{spacing}: $\emptyset$; other $10$: standard $3$. $11/11$ mutants refused. \\
+B. One-hot guard \& combined contract & $4$ ($14.8\%$) & \code{offDiag}, \code{diag}, \code{pad}, \code{guarded} & \code{offDiag}: $\emptyset$; \code{diag,pad}: \code{propext}; \code{guarded}: std.\ $3$. $4/4$ refused. \\
+C. Concrete \code{by decide} counterexamples & $12$ ($44.4\%$) & \code{coeff}, \code{product}, \code{resetRead}, \code{separate}, \code{entry}, \code{negative}, \code{chunk}, \code{secondRead}, \code{resetScored}, \code{secondScored}, \code{endReset}, \code{endRandom} & All $12$: zero axioms ($\emptyset$). $12/12$ mutants refused. \\
+\midrule
+\textbf{Total audited theorems} & \textbf{27} & \textbf{27/27 matched in \code{Audit.lean}; 0 nonstandard axioms} & \textbf{27/27 localized mutants refused (Dual-ISA)} \\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+\begin{tabularx}{\textwidth}{L{3.55cm} Y}
+\toprule
+\textbf{Boundary Outside Lean} & \textbf{Exact Mechanism Bridging or Bounding the Assumption} \\
+\midrule
+1. Bit-level IEEE-754 formats & Lean models local-binade integer lattices, not bit fields or exception flags; \code{cross.cpp} checks all $65{,}536$ pairs in real hardware/library binary32 and BF16. \\
+2. Matrix-to-scalar \& induction & $128\times 128$ GDN reduction ($\alpha_t=1$, blank Row~127, zero padding) and multi-chunk induction are paper arguments (Proposition~\ref{prop:reduction}), not mechanized in Lean. \\
+3. BF16 SiLU preimages & Post-activation $v$ is supplied directly in Lean and \code{cross.cpp}; \code{verify\_all.py} exhaustively verifies $471/511$ direct preimages and $40/40$ same-sign two-pulse splits in Python. \\
+4. RMS ballast normalization & \code{cross.cpp} checks uniform $124$-column rows ($\mathrm{rms}=8$, gain $2^{50}$); heterogeneous rows hold on paper via~\eqref{eq:hetero_rms} ($<2^{-71}\ll 10^{-6}\ll 64$). \\
+5. State vs.\ readout precision & State equality is FP32; immediate readout equality holds post-BF16 cast (not pre-cast FP32 dot). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Verification Evidence, Ablations, and Historical-Receipt Fence}
+\label{sec:evidence}
+
+We strictly separate (A) offline machine-checked and deterministic arithmetic verification re-executed from scratch on CPU (Section~\ref{sec:reexecuted}) from (B) archived single-host historical PyTorch/CUDA and native C++ module measurements retained solely for provenance and \emph{not} re-executed by the verifier (Section~\ref{sec:archived}).
+
+\subsection{Offline Re-Executed Verification (Dual-ISA CPU Lean, C++20, Pure Python)}
+\label{sec:reexecuted}
+
+Table~\ref{tab:reexecuted_verification} summarizes all checks executed offline by \code{verify\_all.py} ($<15$\,s, stdlib Python + C++20) and \code{verify.py {-}{-}with-lean} (adding live Lean~4.37.0 build, fresh kernel replay, refusal probes, and all $27$ theorem mutations).
+
+\begin{table}[htbp]
+\centering
+\caption{Offline re-executed verification matrix (\code{verify\_all.py} and \code{verify.py {-}{-}with-lean}). Both \code{.lean} source files are byte-identical to the settled dual-ISA verification archive.}
+\label{tab:reexecuted_verification}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{L{3.10cm} L{3.00cm} L{3.70cm} Y}
+\toprule
+\textbf{Verification Layer} & \textbf{ISA / Runtime} & \textbf{Exact Scope Verified} & \textbf{Outcome \& Key Diagnostics} \\
+\midrule
+Lean~4.37.0 fresh kernel (\code{Port.lean}, \code{Audit.lean}) & Dual-ISA CPU (whole archived replay wall time, not isolated kernel): \code{x86\_64} ($68.761$\,s; $613.5$\,MiB / $628{,}216$\,KiB) \& \code{aarch64} ($95.519$\,s; $620.5$\,MiB / $635{,}392$\,KiB) & \code{lake {-}{-}wfail build}, $27/27$ \code{\#print axioms}, \code{leanchecker -v {-}{-}fresh Audit}, $27/27$ mutants & \textbf{PASS}; byte-identical arch-normalized SHA-256 (\code{f099f6a128b5\dots}); $0$ edited \code{.lean} lines. \\
+Lean kernel refusal probes & Live \code{x86\_64} replay (\code{verify.py {-}{-}with-lean}) & Planted-\code{False} (\code{debug.skipKernelTC}) + corrupted \code{Port.olean} header & \textbf{PASS}; both adversarial artifacts rejected by \code{leanchecker}. \\
+C++20 IEEE-754 cross-check (\code{cross.cpp}) & \code{-O2 -std=c++20 -ffp-contract=off -fno-fast-math} + ASan+UBSan & $65{,}536$ ordered byte pairs; two state-grouping checks and three query-order checks per pair, RMS $=8$, both traces, $8$ ratios & \textbf{PASS}; $0$ sanitizer findings; exact \code{-0x1p-23}, \code{0x1p-16}, and \code{accounting.log} stdout match on both ISAs. \\
+Pure-Python \code{PCG64} \& \code{Fin 64} guard & Stdlib Python~3.11+ (\code{verify\_all.py}) & Seed \code{0x362470}, $100{,}000$ rows, $(100{,}000\times 124)$ bytes, \code{Fin 64} chunk flushing & \textbf{PASS}; Row~5 Col~35 indices $[15,95,99]\mapsto [154,197,0]$; $7{,}179$ chunks ($459{,}456$ padded pos., $4.595\times$). \\
+Pure-Python BF16 SiLU preimages & Stdlib Python~3.11+ (\code{verify\_all.py}) & All $65{,}280$ finite BF16 inputs vs.\ $511$ targets $d\cdot 2^{-10}$, $d\in[-255,255]$ & \textbf{PASS}; $471/511$ direct preimages; $40/40$ covered by same-sign two-pulse splits. \\
+Single-fault damaged-copy controls & In-memory read-only (\code{verify\_all.py}) & $26$ isolated faults (\code{F01..F26}): manifest, provenance, Lean, receipt, ratios, evidence & \textbf{PASS}; $26/26$ refused with zero disk writes inside \code{repro/}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Dual-ISA Lean Kernel and Localized Mutation Diagnostics.}
+Both \code{x86\_64} and \code{aarch64} replays compiled \code{Port.lean} and \code{Audit.lean} under Lean~4.37.0 (commit \code{8ace68f13a4e}, synchronous elaboration \code{Elab.async = false}, zero warnings) and passed independent kernel replay via \code{lake env leanchecker -v {-}{-}fresh Audit}, producing identical architecture-normalized check digests (prefix \code{f099f6a128b57438}). To check sensitivity to the $27$ specified mutations, \code{lean\_mutants.json} defines $27$ single-line semantic corruptions---one per public theorem---built into isolated namespaces inside \code{Probes.lean} and checked for semantic rejection strictly inside each theorem's line span. Table~\ref{tab:cpp_mutants} details both the C++20 exhaustive transition checks and representative localized mutations across all three theorem categories; all $27/27$ mutants fail inside their own spans on both ISAs.
+
+\begin{table}[htbp]
+\centering
+\caption{C++20 exhaustive IEEE-754 ordered-pair checks (\code{cross.cpp}, $65{,}536/65{,}536$ pairs, $0$ ASan/UBSan findings) and representative localized Lean~4.37.0 theorem mutations (\code{lean\_mutants.json}, $27/27$ refused inside span).}
+\label{tab:cpp_mutants}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{L{3.15cm} L{5.15cm} Y}
+\toprule
+\textbf{Check / Mutant ID} & \textbf{Exact Expression or Perturbation} & \textbf{Verified Result (Both CPU ISAs)} \\
+\midrule
+State grouping 1 & \code{x + (beta*v - beta*x) == (j+1)*U} & $65{,}536/65{,}536$ exact IEEE-754 binary32 \\
+State grouping 2 & \code{x + beta*(v - x) == (j+1)*U} & $65{,}536/65{,}536$ exact IEEE-754 binary32 \\
+Query order 1 (separate) & \code{bf(q*x + q*d)} $\to$ RMS $=8$ $\to$ gain $2^{50}$ & $65{,}536/65{,}536$ exact recovery of $j$ \\
+Query order 2 (FMA on $d$) & \code{bf(fma(q, d, q*x))} $\to$ RMS $=8$ $\to$ gain $2^{50}$ & $65{,}536/65{,}536$ exact recovery of $j$ \\
+Query order 3 (FMA on $x$) & \code{bf(fma(q, x, q*d))} $\to$ RMS $=8$ $\to$ gain $2^{50}$ & $65{,}536/65{,}536$ exact recovery of $j$ \\
+\midrule
+\code{M01} (\code{Port.err}) & Tighten $\le s$ to $< s$ (breaks midpoint tie) & Refused inside \code{Port.lean} (lines~10--16) \\
+\code{M04}/\code{M09} (\code{resetRead}, \code{secondRead}) & Flip $-1$ to $1$ and $128$ to $127$ ticks & Refused inside \code{Port.lean} (lines~30, 35) \\
+\code{M18} (\code{Port.window}) & Shrink window $6{\times}10^{12}$ to $600$ ticks & Refused inside \code{Port.lean} (lines~105--121) \\
+\code{M19} (\code{Port.cell}) & Relax $< s$ to $\le s$ (breaks odd BF16 tie) & Refused inside \code{Port.lean} (lines~125--145) \\
+\code{M23} (\code{Port.allPairs}) & Drop $+1$ shift: \code{(1:Int)} to \code{(0:Int)} & Refused inside \code{Port.lean} (lines~169--175) \\
+\code{M27} (\code{Port.guarded}) & Perturb isolation: \code{then 1} to \code{then 2} & Refused inside \code{Port.lean} (lines~192--201) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Independent C++20 Floating-Point Cross-Check and Modeling Boundaries.}
+The standalone checker \code{repro/\allowbreak cross.cpp} asserts $4$-byte IEEE-754 binary32 conformance (\code{is\_iec559}, \code{sizeof(float)} $=4$) and nearest-even rounding (\code{FE\_TONEAREST}), casts binary32 values to BF16 using \code{std::bit\_cast}, confirms both unshifted zero counterexamples (\code{-0x1p-23f} and \code{0x1p-16f}, each rounding to integer~$0$), and exhaustively verifies all $65{,}536$ ordered byte pairs $(i,j)$ (two separate state-grouping equality checks, $131{,}072$ total, and three query-order checks using \code{d = beta*v - beta*x}, $196{,}608$ total per ISA) with zero ASan/UBSan findings. Three modeling boundaries of \code{cross.cpp} are explicitly fenced: (i)~post-activation $v=\BF((j-i)\cdot 2^{-10})$ is supplied directly (BF16 SiLU preimages are checked separately in \code{verify\_all.py}); (ii)~its RMS line evaluates a uniform $124$-column row (heterogeneous rows follow from~\eqref{eq:hetero_rms}); and (iii)~its \code{live} occupancy denominator ($80{,}398{,}476$\,B) transcribes four bank byte counts from archived \code{evidence/\allowbreak cpu.json} rather than re-running the native workload.
+
+\subsection{Archived Historical Single-Host Module Measurements and Ablations}
+\label{sec:archived}
+
+\noindent\textbf{Strict Provenance Fence.}
+The five files in \code{repro/evidence/} (\code{ulp.json}, \code{chunk.json}, \code{kill.json}, \code{cpu.json}, \code{burst.log}) are \emph{archived historical single-host receipts} recorded under reference PyTorch (\code{2.15.0+cu132}) and \code{transformers} (\code{5.26.0}) on an NVIDIA GB10 GPU with \code{fla=false} and \code{tf32=false}, alongside an inherited single-host CPU PyTorch repeated-row burst and a standalone native C++ memory-model replay. \code{verify\_all.py} checks their SHA-256 digests and internal fields, but \emph{does not re-execute them}; they remain strictly separated from the dual-ISA CPU verification in Section~\ref{sec:reexecuted}.
+
+\begin{table}[htbp]
+\centering
+\caption{Archived single-host historical module measurements and ablations (\code{repro/evidence/}, \code{fla=false}, \code{tf32=false}; hash-verified only, \emph{not} re-executed by offline verifiers). $^\dagger$Inherited harness command count; \code{kill.json} logs $100{,}000$ stores.}
+\label{tab:archived_ablations}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{L{3.55cm} l r r r r Y}
+\toprule
+\textbf{Archived Workload / Ablation} & \textbf{Receipt} & \textbf{Pos.\ / Stores} & \textbf{Pre-Int.} & \textbf{Rounded} & \textbf{Final} & \textbf{Max Abs.\ Err.\ / Notes} \\
+\midrule
+Unrestricted 100k prefill (unsh.) & \code{kill.json} & $100{,}000$ & $3{,}526$ & $0$ & $0$ & $1.717{\times}10^{-5}$; witness $+2^{-16}$ \\
+Guarded 100k prefill (\code{Fin 64}) & \code{kill.json} & $459{,}456$ & $0$ & $0$ & $0$ & $0.0$; $7{,}179$ chunks ($4.595\times$) \\
+Recurrent 100k stores ($300$k cmd$^\dagger$) & \code{kill.json} & $100{,}000$ & $0$ & $0$ & $0$ & $0.0$; sequential recurrence \\
+Distinct-row 100k prefill & \code{kill.json} & $100{,}000$ & $0$ & $0$ & $0$ & $0.0$; no intra-chunk repeats \\
+Reset sweep ($255\to 0$, unsh.) & \code{kill.json} & $256$ & $15{,}872$ & $0$ & $0$ & $2.384{\times}10^{-7}$; first $-2^{-23}$ \\
+Ablation: oversized $\beta=2^{-22}$ & \code{kill.json} & $512$ & $188$ & $0$ & $14{,}322$ & State \& ballast ($0.0022$) fail \\
+Ablation: unpaired blank row & \code{kill.json} & $512$ & $9{,}969$ & $6{,}506$ & $0$ & $1.0$; $\sqrt{2}$ query scaling \\
+High-amplitude unsafe module & \code{chunk.json} & $512$ & $6{,}820$ & --- & $0$ & $1.192{\times}10^{-7}$ ($-2^{-23}$) \\
+High-amplitude guarded / single & \code{chunk.json} & $2{,}560$ / $512$ & $0$ / $0$ & --- & $0$ / $0$ & $0.0$; identical final image \\
+Repeated-row $1024{\times}64$ (CUDA) & \code{burst.log} & $65{,}536$ tok & $5{,}814$ & $0$ & $0$ & $4.697{\times}10^{-5}$; unshifted \\
+Repeated-row $1024{\times}64$ (CPU*) & Inherited* & $65{,}536$ tok & $7{,}121$ & --- & --- & Unshifted; *no log in \code{evidence/} \\
+Repeated-row $1024{\times}64$ ($+1$ sh.) & \code{burst.log}* & $65{,}536$ tok & $0$ / $0$ & $0$ & $0$ & $0$ CUDA \& $0$ CPU* bad tokens \\
+Native C++ replay ($28{,}800$ lanes) & \code{cpu.json} & $100{,}000{,}000$ & $0$ & $0$ & $0$ & Standalone C++ ($\neq 100$M fwds) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:archived_ablations} and Figure~\ref{fig:shifted_contract_ablations}(b) highlight four empirical lessons:
+\begin{enumerate}
+  \item \emph{Four-score divergence on real CUDA execution:} In \code{kill.json}, unrestricted $100{,}000$-store chunked prefill incurs $3{,}526$ pre-integer readout errors (first at index~$99$, Row~5, Col~35 with exact $+2^{-16}$) while recording $0$ integer-rounded and $0$ final-state errors (matching the exact SHA-256 final image of recurrent execution). The $256$-store reset sweep incurs $15{,}872$ pre-integer errors (first $-2^{-23}$ on $255\to 0$) and likewise $0$ rounded and $0$ final-state errors.
+  \item \emph{Mechanism-specific ablations:} Raising $\beta$ to $2^{-22}$ destroys FP32 state preservation ($14{,}322$ wrong final entries and $0.002197265625=9\cdot 2^{-12}$ payload-row ballast decay on the most-hit row) because neither $-\beta x$ nor $-1024\beta$ vanishes under FP32 nearest-even rounding. Omitting the all-zero paired blank query row (Row~$127$) leaves final FP32 state and ballast exact ($0$ errors) yet changes $\|q^{\mathrm{raw}}\|_2$ from $\sqrt{2}$ to $1$, multiplying $q$---and hence both pre-RMS BF16 payload (first witness Row~90, Col~5: $115\to 163.0$) and row-$r$ ballast ($64\to 90.5$, $\mathrm{rms}\colon 8\to 11.3125$)---by irrational $\sqrt{2}$ and injecting BF16 rounding errors across $9{,}969$ pre-integer reads and $6{,}506$ integer-rounded bytes (first witness $115\to 115.5$; max error $1.0$\,byte).
+  \item \emph{Sufficiency only (non-necessity of paired controls):} On the archived $100{,}000$-store CUDA stream, the \code{Fin 64} guard alone eliminated all $3{,}526$ errors across $459{,}456$ padded positions (and all $6{,}820$ errors on the high-amplitude module in \code{chunk.json}). Conversely, on the $1{,}024\times 64$ repeated-row burst ($65{,}536$ tokens), unshifted execution incurred $7{,}121$ CPU and $5{,}814$ CUDA bad tokens, whereas $+1$ shifting alone dropped both to $0$ (not an exhaustive pair proof). Neither control is established as individually necessary; their combination forms a \emph{sufficient} contract.
+  \item \emph{Native replay scope:} \code{evidence/cpu.json} logs $100{,}000{,}000$ error-free operations in a standalone native C++ memory-model replay across six geometries ($28{,}800$ lanes); it is \emph{not} $100{,}000{,}000$ transformer forward passes (recurrent PyTorch execution logs $100{,}000$ stores in \code{kill.json}, corresponding to $300{,}000$ commands in inherited harness metadata).
+\end{enumerate}
+
+\section{Capacity Accounting, Costs, and Scope Limits}
+\label{sec:costs_limits}
+
+\subsection{Complete Eight-Row Capacity Accounting}
+\label{sec:accounting}
+
+Storage density claims for recurrent transformer memory vary by more than $2\times$ depending on whether shared control parameters, short-convolution caches, typed packing overhead, and live occupancy are included. Table~\ref{tab:accounting} reprints all eight exact rows of \code{accounting.log} (verified in exact rational arithmetic by both \code{cross.cpp} and \code{verify\_all.py}), visualized in Figure~\ref{fig:capacity_denominators_tcb}(a).
+
+\begin{figure}[htbp]
+\centering
+\definecolor{okBlue}{HTML}{0072B2}%
+\definecolor{okGreen}{HTML}{009E73}%
+\definecolor{okOrange}{HTML}{E69F00}%
+\definecolor{okRed}{HTML}{D55E00}%
+\definecolor{okPurple}{HTML}{CC79A7}%
+\definecolor{okSky}{HTML}{56B4E9}%
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\fontsize{6.8}{8.1}\selectfont,
+  x=1cm, y=1cm,
+  every node/.style={inner sep=0pt},
+  sm/.style={font=\sffamily\fontsize{6.0}{7.2}\selectfont},
+  ti/.style={font=\sffamily\fontsize{5.25}{6.3}\selectfont},
+  box/.style={draw=black!45, line width=0.5pt, rounded corners=1.5pt}
+]
+% ==================== PANEL (a): Multi-Denominator Storage Bar Chart ====================
+\node[anchor=north west] at (0.00, 7.90) {\textbf{(a) Storage ratios across all 8 denominators} \textnormal{(Qwen4-35B-A3B)}};
+
+% Plot frame x in [3.22, 8.66], y in [2.36, 7.36]
+% Scale: r in [0, 10.5] -> x(r) = 3.22 + r * 0.50 (r=10 -> 8.22, room for label at right)
+\draw[black!70, line width=0.55pt] (3.22, 2.36) rectangle (8.66, 7.36);
+
+% Vertical grid & x-axis ticks: 0, 2, 4, 6, 8, 10
+\foreach \rv in {0, 2, 4, 6, 8, 10} {
+  \pgfmathsetmacro{\xv}{3.22 + \rv * 0.50}
+  \draw[black!12, line width=0.35pt] (\xv, 2.36) -- (\xv, 7.36);
+  \draw[black!70, line width=0.5pt] (\xv, 2.28) -- (\xv, 2.36);
+  \node[ti, anchor=north] at (\xv, 2.21) {\rv};
+}
+\node[ti, anchor=north] at (5.94, 1.92) {Allocated bytes per useful byte (B/B)};
+
+% 8 rows from top (y=7.02) to bottom (y=2.70), step = 0.617
+% Row 1: 1 head / raw = 4.161544 -> width = 2.081 -> x = 5.301
+\node[ti, anchor=east, text=black!85] at (3.14, 7.02) {1 head / raw ($65.5$/$15.7$\,KB)};
+\fill[okBlue!85] (3.22, 6.86) rectangle (5.301, 7.18);
+\node[ti, text=okBlue!95!black, anchor=west] at (5.37, 7.02) {\textbf{4.162}};
+
+% Row 2: 30x32 heads / raw = 4.161544
+\node[ti, anchor=east, text=black!85] at (3.14, 6.40) {$30{\times}32$ / raw ($62.9$/$15.1$\,MB)};
+\fill[okBlue!85] (3.22, 6.24) rectangle (5.301, 6.56);
+\node[ti, text=okBlue!95!black, anchor=west] at (5.37, 6.40) {\textbf{4.162}};
+
+% Row 3: 6 native / raw = 4.161544
+\node[ti, anchor=east, text=black!85] at (3.14, 5.79) {6 native / raw ($377.5$/$90.7$\,M)};
+\fill[okBlue!85] (3.22, 5.63) rectangle (5.301, 5.95);
+\node[ti, text=okBlue!95!black, anchor=west] at (5.37, 5.79) {\textbf{4.162}};
+
+% Row 4: 6 native / workspace = 4.266667 -> x = 5.353
+\node[ti, anchor=east, text=black!85] at (3.14, 5.17) {6 native / worksp.\ ($88.5$\,MB)};
+\fill[okSky!90!black] (3.22, 5.01) rectangle (5.353, 5.33);
+\node[ti, text=okBlue!90!black, anchor=west] at (5.42, 5.17) {\textbf{4.267} ($64/15$)};
+
+% Row 5: 6 native / typed records = 4.296034 -> x = 5.368
+\node[ti, anchor=east, text=black!85] at (3.14, 4.55) {6 native / typed rec.\ ($87.9$\,M)};
+\fill[okSky!90!black] (3.22, 4.39) rectangle (5.368, 4.71);
+\node[ti, text=okBlue!90!black, anchor=west] at (5.44, 4.55) {\textbf{4.296}};
+
+% Row 6: 30x32 heads / typed slots = 4.338830 -> x = 5.389
+\node[ti, anchor=east, text=black!85] at (3.14, 3.94) {$30{\times}32$ / typed ($14.5$\,MB)};
+\fill[okSky!90!black] (3.22, 3.78) rectangle (5.389, 4.10);
+\node[ti, text=okBlue!90!black, anchor=west] at (5.46, 3.94) {\textbf{4.339} ($95.9\%$)};
+
+% Row 7: 6 native / observed live = 4.695205 -> x = 5.568
+\node[ti, anchor=east, text=black!85] at (3.14, 3.32) {6 native / obs.\ live* ($80.4$\,M)};
+\fill[okOrange!90!black] (3.22, 3.16) rectangle (5.568, 3.48);
+\node[ti, text=okOrange!80!black, anchor=west] at (5.64, 3.32) {\textbf{4.695} (\texttt{cpu.json})};
+
+% Row 8: Single session total = 9.125128 (STACKED: 4.338830 state + 4.650710 tied ctrl + 0.135588 conv)
+% x0 = 3.22, x1 = 5.3894, x2 = 7.7148, x3 = 7.7826
+\node[ti, anchor=east, text=okRed!90!black] at (3.14, 2.70) {\textbf{1-session / typed} ($14.5$\,MB)};
+\fill[okBlue!85] (3.22, 2.52) rectangle (5.389, 2.88);
+\fill[okRed!85] (5.389, 2.52) rectangle (7.715, 2.88);
+\fill[okPurple!95!black] (7.715, 2.52) rectangle (7.783, 2.88);
+\draw[black!75, line width=0.5pt] (3.22, 2.52) rectangle (7.783, 2.88);
+\node[ti, text=white] at (4.30, 2.70) {$62.9$\,MB};
+\node[ti, text=white] at (6.55, 2.70) {$67.4$\,MB ctrl};
+\node[ti, text=okRed!90!black, anchor=west] at (7.86, 2.70) {\textbf{9.125}};
+
+% Clean legend box in open upper-right whitespace (x in [6.06, 8.58], ZERO overlap with 4.162 labels ending at 5.92!)
+\fill[white, fill opacity=0.95] (6.06, 5.44) rectangle (8.58, 7.26);
+\draw[black!30, rounded corners=1.2pt, line width=0.45pt] (6.06, 5.44) rectangle (8.58, 7.26);
+\node[ti, anchor=west, text=black!90] at (6.16, 7.06) {\textbf{1-session ($132.3$\,MB):}};
+\fill[okBlue!85] (6.16, 6.64) rectangle (6.40, 6.82);
+\node[ti, anchor=west] at (6.48, 6.73) {State ($62.9$\,MB)};
+\fill[okRed!85] (6.16, 6.28) rectangle (6.40, 6.46);
+\node[ti, anchor=west] at (6.48, 6.37) {Tied ctrl ($67.4$\,MB)};
+\fill[okPurple!95!black] (6.16, 5.92) rectangle (6.40, 6.10);
+\node[ti, anchor=west] at (6.48, 6.01) {30-L conv ($2.0$\,MB)};
+\node[ti, anchor=west, text=black!65] at (6.16, 5.64) {Untied ctrl $\Rightarrow 30\times$};
+
+% Bottom fenced prior-architecture box (x in [0.04, 8.66], y in [0.10, 1.64])
+\fill[black!3] (0.04, 0.10) rectangle (8.66, 1.64);
+\draw[box, draw=black!45, densely dashed] (0.04, 0.10) rectangle (8.66, 1.64);
+\node[ti, anchor=north west, text=black!90] at (0.16, 1.54) {\textbf{Prior architectures (non-comparable machines; geometry-only fence):}};
+\node[ti, anchor=west, text=black!85] at (0.16, 1.22) {$\bullet$ \textbf{QwenFX} read-only ROM: $\approx 4.16$\,B/B (\emph{credited prior row+ballast layout}).};
+\node[ti, anchor=west, text=black!85] at (0.16, 0.92) {$\bullet$ \textbf{QwenLinux}: $64$\,B/B ($15.38\times$); \textbf{qwen4-computer / QwenFX} writ.: $128$\,B/B ($30.76\times$).};
+\node[ti, anchor=west, text=black!75] at (0.16, 0.58) {\textbf{Excluded:} pretrained weights, journal, activations, framework, $800$\,MB trace.};
+\node[ti, anchor=west, text=black!65] at (0.16, 0.28) {*Live $80.4$\,MB transcribed from archived \texttt{cpu.json}; ratios $\neq$ matched RSS.};
+
+% Vertical panel separator
+\draw[black!18, line width=0.5pt] (8.88, 0.10) -- (8.88, 7.86);
+
+% ==================== PANEL (b): 3-Layer Trust Boundary & Lean Decomposition ====================
+\node[anchor=north west] at (9.10, 7.90) {\textbf{(b) Trust boundary \& Lean decomposition}};
+
+% --- Layer 1: Pure-Init Lean 4.37.0 (x in [9.10, 16.36], y in [4.76, 7.46]) ---
+\fill[okGreen!8] (9.10, 4.76) rectangle (16.36, 7.46);
+\draw[box, draw=okGreen!80!black, line width=0.65pt] (9.10, 4.76) rectangle (16.36, 7.46);
+\node[sm, anchor=north west, text=okGreen!85!black] at (9.24, 7.34) {\textbf{Layer 1: Machine-checked pure-\texttt{Init} Lean 4.37.0}};
+\node[ti, anchor=west, text=black!85] at (9.24, 6.96) {\texttt{Port.lean} ($202$ LOC), \texttt{packages=[]}, $0$ \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}.};
+\node[ti, anchor=west, text=black!85] at (9.24, 6.66) {Dual-ISA \texttt{leanchecker {-}{-}fresh Audit} PASS; \textbf{$27/27$ mutants refused}.};
+
+% Anti-inflation stacked horizontal bar for 27 theorems: x in [9.24, 16.22] -> width = 6.98 cm
+% 11/27 = 2.844 cm -> [9.24, 12.084]; 4/27 = 1.034 cm -> [12.084, 13.118]; 12/27 = 3.102 cm -> [13.118, 16.22]
+\fill[okBlue!88] (9.24, 5.96) rectangle (12.084, 6.42);
+\fill[okGreen!88!black] (12.084, 5.96) rectangle (13.118, 6.42);
+\fill[okOrange!92!black] (13.118, 5.96) rectangle (16.22, 6.42);
+\draw[black!75, line width=0.5pt] (9.24, 5.96) rectangle (16.22, 6.42);
+\draw[white, line width=0.6pt] (12.084, 5.96) -- (12.084, 6.42);
+\draw[white, line width=0.6pt] (13.118, 5.96) -- (13.118, 6.42);
+
+\node[ti, text=white] at (10.66, 6.19) {\textbf{11} scalar ($40.7\%$)};
+\node[ti, text=white] at (12.60, 6.19) {\textbf{4} guard};
+\node[ti, text=white] at (14.67, 6.19) {\textbf{12} \texttt{decide} ($44.4\%$)};
+
+% Wrapped category breakdown strictly inside [9.24, 16.22]
+\node[ti, anchor=west, text=okBlue!90!black] at (9.24, 5.68) {\textbf{11 scalar:} \texttt{err, spacing, tiny, delta, state, window,}};
+\node[ti, anchor=west, text=okBlue!90!black] at (9.46, 5.42) {\texttt{cell, bfAligned, immediate, limits, allPairs}};
+\node[ti, anchor=west, text=okGreen!80!black] at (9.24, 5.16) {\textbf{4 guard:} \texttt{offDiag, diag, pad, guarded} \ \textnormal{\textcolor{okOrange!80!black}{\textbf{12:} \texttt{coeff..endRandom}}}};
+\node[ti, anchor=west, text=black!75] at (9.24, 4.92) {Axioms: $14$ $\emptyset$, $2$ \texttt{propext}, $11$ std.\ $3$ (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).};
+
+% Bridge arrow Layer 1 -> Layer 2
+\draw[-{Latex[length=1.25mm,width=0.95mm]}, black!65, line width=0.55pt] (12.73, 4.76) -- (12.73, 4.46);
+
+% --- Layer 2: Executable C++20 & Pure-Python Verification (y in [2.50, 4.46]) ---
+\fill[okBlue!7] (9.10, 2.50) rectangle (16.36, 4.46);
+\draw[box, draw=okBlue!80, line width=0.6pt] (9.10, 2.50) rectangle (16.36, 4.46);
+\node[sm, anchor=north west, text=okBlue!95!black] at (9.24, 4.34) {\textbf{Layer 2: Executable IEEE-754 C++20 \& stdlib Python}};
+\node[ti, anchor=west, text=black!85] at (9.24, 3.94) {$\bullet$ \texttt{cross.cpp} (ASan+UBSan, \texttt{-ffp-contract=off}): $65{,}536{\times}3$ orders.};
+\node[ti, anchor=west, text=black!85] at (9.24, 3.60) {$\bullet$ Checks \texttt{-0x1p-23}, \texttt{+0x1p-16}, $2$ groupings, RMS $=8$, $8$ exact ratios.};
+\node[ti, anchor=west, text=black!85] at (9.24, 3.26) {$\bullet$ Pure-Python stdlib: PCG64 \texttt{0x362470} ($154{\to}197{\to}0$), \texttt{Fin 64} ($7{,}179$),};
+\node[ti, anchor=west, text=black!80] at (9.44, 2.98) {BF16 SiLU ($471/511$ direct + $40/40$ two-pulse), $26$ damaged refusals.};
+\node[ti, anchor=west, text=okBlue!85!black] at (9.24, 2.66) {\textbf{Bridges} Lean's integer lattice to machine IEEE-754 \texttt{binary32}/BF16.};
+
+% Boundary arrow Layer 2 -> Layer 3
+\draw[-{Latex[length=1.25mm,width=0.95mm]}, okRed!80, densely dashed, line width=0.55pt] (12.73, 2.50) -- (12.73, 2.20);
+
+% --- Layer 3: Outside Lean TCB (y in [0.10, 2.20]) ---
+\fill[okRed!6] (9.10, 0.10) rectangle (16.36, 2.20);
+\draw[box, draw=okRed!80, densely dashed, line width=0.65pt] (9.10, 0.10) rectangle (16.36, 2.20);
+\node[sm, anchor=north west, text=okRed!90!black] at (9.24, 2.08) {\textbf{Layer 3: Outside Lean TCB --- paper bridges \& archived runs}};
+\node[ti, anchor=west, text=black!85] at (9.24, 1.66) {$\bullet$ \textbf{Paper bridges:} $128{\times}128$ matrix-to-scalar reduction, multi-chunk};
+\node[ti, anchor=west, text=black!80] at (9.44, 1.38) {induction, and heterogeneous-row RMS bound (not in Lean).};
+\node[ti, anchor=west, text=black!85] at (9.24, 1.04) {$\bullet$ \textbf{Archived receipts (\texttt{evidence/}):} single-host CUDA (\texttt{fla=false},};
+\node[ti, anchor=west, text=black!80] at (9.44, 0.76) {\texttt{tf32=false}) \& $100$M-op native C++ (not re-run by verifiers).};
+\node[ti, anchor=west, text=okRed!85!black] at (9.24, 0.34) {\textbf{Out of scope:} fused FLA Triton, TF32, GPU SASS ID, general text.};
+\end{tikzpicture}
+}
+\caption{Multi-denominator capacity accounting and three-layer trust boundary. \textbf{(a)}~Allocated bytes per useful byte across all eight denominators for Qwen4-35B-A3B: recurrent-state layout ratios ($4.162$ raw; $4.339$ typed; $4.695$ observed live) double to $9.125$\,B/B once a single session includes the tied $67.4$\,MB linear-attention controller and $2.0$\,MB 30-layer convolution cache (still excluding pretrained weights, host journal, activations, framework overhead, and optional $800$\,MB trace). Prior autonomous computers ($64$ and $128$\,B/B) and QwenFX's read-only layout ($\approx 4.16$\,B/B) are fenced as non-comparable machines. \textbf{(b)}~Strict three-layer trust boundary decomposing the $27$ audited pure-\texttt{Init} Lean~4.37.0 theorems into $11$ general scalar, $4$ guard/top-level, and $12$ concrete \texttt{by decide} counterexample identities, separated from executable C++20/Python checks and paper/archived-GPU boundaries.}
+\label{fig:capacity_denominators_tcb}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Complete eight-row multi-denominator capacity accounting for \code{Qwen/Qwen4-35B-A3B} (exact rational arithmetic matching \code{accounting.log}). Always report both $4.162$\,B/B (recurrent raw) and $9.125$\,B/B (single-session typed). *Transcribed from archived \code{evidence/cpu.json} (not re-executed).}
+\label{tab:accounting}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{l Y r r r r l}
+\toprule
+\textbf{Label} & \textbf{Allocation / Denominator} & \textbf{Allocated (B)} & \textbf{Useful (B)} & \textbf{Exact Frac.} & \textbf{Ratio (B/B)} & \textbf{Origin} \\
+\midrule
+\code{matrix} & One head / raw payload & $65{,}536$ & $15{,}748$ & $16384/3937$ & $4.161544323$ & $128^2{\cdot}4/(127{\cdot}124)$ \\
+\code{port} & $30{\times}32$ heads / raw payload & $62{,}914{,}560$ & $15{,}118{,}080$ & $16384/3937$ & $4.161544323$ & $960$ heads raw \\
+\code{typed} & $30{\times}32$ heads / typed slots & $62{,}914{,}560$ & $14{,}500{,}352$ & $122880/28321$ & $4.338829844$ & $95.91\%$ typed \\
+\code{native} & $6$ native geom.\ / raw payload & $377{,}487{,}360$ & $90{,}708{,}480$ & $16384/3937$ & $4.161544323$ & $6{\times}960$ heads \\
+\code{workspace} & $6$ native / addr.\ workspace & $377{,}487{,}360$ & $88{,}473{,}600$ & $64/15$ & $4.266666667$ & $28800{\cdot}1024{\cdot}3$ \\
+\code{records} & $6$ native / typed records & $377{,}487{,}360$ & $87{,}868{,}800$ & $65536/15255$ & $4.296034087$ & $28800{\cdot}1017{\cdot}3$ \\
+\code{live} & $6$ native / obs.\ live* & $377{,}487{,}360$ & $80{,}398{,}476$ & $10485760/2233291$ & $4.695205417$ & \code{cpu.json}* \\
+\midrule
+\textbf{\code{one-session}} & \textbf{State + tied ctrl + conv / typed} & \textbf{132{,}317{,}568} & \textbf{14{,}500{,}352} & \textbf{1033731/113284} & \textbf{9.125127997} & \textbf{Single session} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Three accounting details govern honest reporting:
+\begin{enumerate}
+  \item \emph{Typed packing and single-session numerator:} Packing typed slots across the $30$ linear layers ($20$ layers $\times 120$\,B, $4$ layers $\times 124$\,B, and $6$ layers $\times 112$\,B per row across $32$ heads $\times 127$ rows) yields $14{,}500{,}352$ typed bytes ($95.914\%$ of raw payload), shifting the recurrent ratio from $4.16154$ to $4.33883$\,B/B. Adding one BF16 linear-attention controller layer tied across all $30$ linear layers---$2\cdot(2048\cdot(8192+4096+4096+64)+8192\cdot 4+128+64)=67{,}436{,}928$\,B---and the 30-layer BF16 short-convolution cache---$30\cdot 8192\cdot 4\cdot 2=1{,}966{,}080$\,B---produces a single-session total of $132{,}317{,}568$\,B, or \textbf{9.125127997\,B/B} per typed capacity byte ($8.752273305$\,B/B per raw byte).
+  \item \emph{Weight-tying and multi-session amortization:} The $67.44$\,MB controller figure assumes weight tying across all $30$ linear layers; untied controller parameters across $30$ layers would scale $30\times$ to $2{,}023{,}107{,}840$\,B. Sharing one tied controller across $M>1$ concurrent sessions amortizes the $67.44$\,MB term by $1/M$, approaching $(62{,}914{,}560+1{,}966{,}080)/14{,}500{,}352=4.4744$\,B/B per session as $M$ grows.
+  \item \emph{Explicitly excluded memory:} Even $9.125$\,B/B is \emph{not} process RSS. It excludes the pretrained model weights ($56.82$\,B tensor parameters), the host readback/difference journal, temporary forward-pass activations, PyTorch/CUDA runtime overhead, and the optional $800{,}000{,}000$\,B native return log.
+\end{enumerate}
+
+\subsection{Explicit Scope Limits and Negative Boundaries}
+\label{sec:limits}
+
+Figure~\ref{fig:capacity_denominators_tcb}(b) maps our three-layer trust boundary. Seven explicit limitations define the outer perimeter of our claims:
+\begin{enumerate}
+  \item \emph{Non-contiguous native workspaces:} The $960$ head matrices form separate native head workspaces rather than flat contiguous user RAM; cross-head addressing requires host orchestration.
+  \item \emph{Minimal text-preservation evidence:} Inherited isolated text-preservation probes cover only \textbf{seven positions}; we make \emph{zero} claim of general language-modeling noninterference or safe coexistence with unconstrained text generation.
+  \item \emph{No fused kernel or TF32 verification:} All archived GPU receipts used PyTorch reference paths (\code{fla=false}, \code{tf32=false}). We do \emph{not} certify fused \code{flash-linear-attention} Triton kernels~\citep{fla2024library}, TF32 tensor-core rounding, or custom hardware tiles.
+  \item \emph{No GPU instruction proof or altered-query guarantee:} Neither \code{Port.lean} nor \code{cross.cpp} certifies GPU SASS/PTX instruction selection, nor do their bounds hold automatically if the query coefficient departs from $u/16$ or chunk sizes exceed $64$.
+  \item \emph{No throughput, latency, or autonomy claim:} Guarding the $100{,}000$-store random stream expands positions $4.595\times$ ($459{,}456$ positions, mean $13.93$ stores/chunk), and $40/511$ increments require two write pulses. We claim zero throughput speedup, zero autonomous agent capability, and zero replacement of autonomous in-model computers.
+  \item \emph{Sufficiency, not necessity:} Both controls together form a sufficient contract; neither the \code{Fin 64} guard nor the $+1$ shift is established as individually necessary across all workloads.
+  \item \emph{Paired reporting obligation:} Any downstream citation of our storage density must pair $4.162$\,B/B (recurrent raw) with $9.125$\,B/B (single-session typed) and its explicit exclusions.
+\end{enumerate}
+
+\paragraph{Conclusion.}
+Unshifted writable Gated DeltaNet memory ports admit exact nonzero BF16 contraction residuals ($-2^{-23}$ and $+2^{-16}$) at zero that slip past integer-rounded and final-state checks. Pairing $+1$ symbol shifting with a distinct-address \code{Fin 64} chunk guard restores exact FP32 state and exact post-BF16 immediate readout across all $65{,}536$ ordered byte transitions, certified in $202$ lines of zero-dependency pure-\code{Init} Lean~4.37.0 ($11$ general scalar + $4$ guard/top-level + $12$ concrete \code{by decide} theorems, dual-ISA verified) and independently confirmed in C++20 across three contraction orders, at an honestly accounted storage cost of $4.162$\,B/B recurrent raw and $9.125$\,B/B single-session typed.
+
+\appendix
+\section{Artifact and Offline Reproduction Appendix}
+\label{app:artifact}
+
+All formal proofs, C++20 cross-checks, pure-Python verification scripts, exact rational accounting receipts, and archived historical logs are released under the Apache License~2.0 at \url{https://github.com/Keven-Crick/finite-precision-deltanet-writable-memory} and archived on Zenodo at Version~\doi{10.5281/zenodo.25761356} (Concept~\doi{10.5281/zenodo.25761355}; zero pretrained model weights and zero GitHub Actions CI workflows are bundled).
+
+\subsection{File Provenance and SHA-256 Digests}
+
+Table~\ref{tab:artifact_digests} lists the canonical SHA-256 digests of the core verification files inside \code{repro/}. Both Lean source files (\code{lean/Port.lean}, \code{lean/Audit.lean}) and \code{lean/lean-toolchain} are $100\%$ byte-identical to the settled dual-ISA verification archive (\code{c30beecd2b9b8cb3\dots}), enforced automatically by \code{source\_edits.json} (\code{edited\_lean\_lines: []}). The pinned Lean~4.37.0 \code{Init} combined SHA-256 (commit \code{8ace68f13a4e}) is:
+\begin{center}
+\code{\footnotesize b169f478e14243e0acc14d96a55f381b4b7627a1ee1d30266666311c75602c5c}
+\end{center}
+
+\begin{table}[htbp]
+\centering
+\caption{Canonical SHA-256 digests of primary files in \code{repro/} (full $21$-file manifest in \code{repro/SHA256SUMS}).}
+\label{tab:artifact_digests}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{l l Y}
+\toprule
+\textbf{File (\code{repro/})} & \textbf{SHA-256 Digest (prefix/suffix)} & \textbf{Role} \\
+\midrule
+\code{lean/Port.lean} & \code{1e5461a6c3e39565\dots 6bcedb2fb3f409c4} & Pure-\code{Init} Lean~4.37 ($202$ LOC, $27$ thms) \\
+\code{lean/Audit.lean} & \code{083bfd13087811b6\dots b4f672206bef9454} & \code{\#print axioms} for all $27/27$ thms \\
+\code{cross.cpp} & \code{dcea67684a8a45c6\dots 1196b3c7b04abff4} & C++20 $65{,}536$ pairs (2 state, 3 query) + $8$ ratios \\
+\code{accounting.log} & \code{e422ced6b205bf16\dots a87986487b293448} & Canonical \code{cross.cpp} stdout ($9$ lines) \\
+\code{verify\_all.py} & \code{be1009fb44d3274c\dots f5a6e3fb2beba871} & Fast ($<15$\,s) offline verifier ($26$ faults) \\
+\code{verify.py} & \code{90168e60ed3ef86c\dots d0e63df981f9314f} & Full verifier w/ \code{{-}{-}with-lean} replay \\
+\code{lean\_mutants.json} & \code{632f5b703675f1e1\dots e682b78a83786633} & $27$ localized single-line mutants \\
+\code{lean\_verification\_receipt.json} & \code{105205fbbf6593f3\dots e6511a69dd71e280} & Dual-ISA \code{x86\_64}/\code{aarch64} receipt \\
+\code{expected\_output.json} & \code{9d23dfc9b34fb3bf\dots 40c6095141cce4a9} & Ground-truth metrics \& evidence hashes \\
+\code{source\_edits.json} & \code{4e3f1b1b69518a2b\dots 92d0230037b9df6c} & Provenance (\code{edited\_lean\_lines: []}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Compiler Settings and Clean Read-Only Replay Commands}
+
+Both verifiers are read-only safe (invokable from any directory including \code{/} on a \code{0555}/\code{0444} tree with zero in-tree writes or \code{\_\_pycache\_\_} files; temporary builds occur in a private temporary directory removed on exit). \code{cross.cpp} compiles with:
+
+\smallskip
+\noindent\colorbox{black!3}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{\ttfamily\footnotesize\raggedright
+g++ -std=c++20 -O2 -g -ffp-contract=off -fno-fast-math -fsanitize=address,undefined\\
+\hspace*{1.2em}-fno-sanitize-recover=all -fno-omit-frame-pointer cross.cpp -o cross}}
+\smallskip
+
+\noindent Clean offline reproduction commands inside \code{repro/} are:
+
+\smallskip
+\noindent\colorbox{black!3}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{\ttfamily\footnotesize\raggedright
+sha256sum -c {-}{-}strict SHA256SUMS\\
+python3 -I -B verify\_all.py\\
+python3 -I -B verify.py {-}{-}with-lean\\
+python3 -I -B verify.py {-}{-}with-lean {-}{-}toolchain /path/to/lean-4.37.0-linux}}
+\smallskip
+
+\noindent Exit codes are strictly $0$ (all checks pass), $1$ (failed verification checks, including manifest format and integrity failures such as malformed or duplicate entries, checksum mismatches, and unhashed extra files), and $2$ (missing required files or tools, an empty manifest, or CLI usage/validation errors in \code{verify.py}, including missing/mismatched C++20 or Lean~4.37.0 toolchains validated upfront without ambient \code{PATH} fallback when \code{{-}{-}toolchain} is specified). On a clean \code{x86\_64} host, \code{verify\_all.py} completes in $\approx 2.1$\,s (including all $26/26$ in-memory single-fault damaged-copy refusals \code{F01..F26}), while \code{verify.py {-}{-}with-lean} completes in $\approx 301$\,s (including \code{lake {-}{-}wfail build}, $27/27$ axiom checks, \code{lake env leanchecker -v {-}{-}fresh Audit}, planted-\code{False} and corrupted-\code{.olean} refusal probes, and all $27/27$ localized theorem mutations).
+
+\FloatBarrier
+\begingroup
+\footnotesize
+\raggedright
+\setlength{\bibsep}{1pt plus 0.5pt}
+\bibliographystyle{plainnat}
+\bibliography{references}
+\endgroup
+
+\end{document}

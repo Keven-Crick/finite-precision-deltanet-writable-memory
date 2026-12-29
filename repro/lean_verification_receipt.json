@@ -1,0 +1,166 @@
+{
+  "what": "Dual-ISA Lean 4.37.0 verification receipt for zero-dependency pure-Init package lean/ (DeltaNetPort: Port.lean, 202 lines, 27 audited public theorems = 11 general scalar + 4 guard/top-level + 12 concrete decide). Both .lean source files (Port.lean, Audit.lean) are 100% byte-identical to the settled Dual-ISA verification archive (SHA-256 c30beecd2b9b8cb398ad5b535b75a39aa98747303d27ca391aedf31c752c8fe4) independently verified on x86_64 and aarch64 with leanchecker --fresh Audit, 27/27 localized theorem mutations, and C++20 ASan+UBSan 65,536-pair multi-order checks, plus live local x86_64 replay of the staged lean/ package.",
+  "date": "2026-12-29",
+  "toolchain": "leanprover/lean4:v4.37.0",
+  "lean_version": "4.37.0",
+  "lean_commit": "8ace68f13a4e75a6379035dc8cb6366221ca8c1d",
+  "init_files_sha256": "b169f478e14243e0acc14d96a55f381b4b7627a1ee1d30266666311c75602c5c",
+  "dependencies": [],
+  "disposition": "VERIFIED",
+  "verdict": "PASS",
+  "exit_code": 0,
+  "complete": true,
+  "leanchecker_mode": "lake env leanchecker -v --fresh Audit",
+  "leanchecker_fresh_pass": true,
+  "leanchecker_fresh_wall_s": 226.8,
+  "leanchecker_fresh_isa": [
+    "x86_64",
+    "aarch64"
+  ],
+  "total_theorems": 27,
+  "audited_count": 27,
+  "theorem_decomposition": {
+    "general_scalar": 11,
+    "guard_and_toplevel": 4,
+    "concrete_decide": 12
+  },
+  "axioms_reported": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+  ],
+  "nonstandard_axioms": [],
+  "forbidden_tokens_in_code": [],
+  "axioms_by_theorem": {
+    "Port.err": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Port.coeff": [],
+    "Port.product": [],
+    "Port.resetRead": [],
+    "Port.separate": [],
+    "Port.entry": [],
+    "Port.negative": [],
+    "Port.chunk": [],
+    "Port.secondRead": [],
+    "Port.resetScored": [],
+    "Port.secondScored": [],
+    "Port.endReset": [],
+    "Port.endRandom": [],
+    "Port.spacing": [],
+    "Port.tiny": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Port.delta": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Port.state": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Port.window": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Port.cell": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Port.bfAligned": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Port.immediate": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Port.limits": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Port.allPairs": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "Port.offDiag": [],
+    "Port.diag": [
+      "propext"
+    ],
+    "Port.pad": [
+      "propext"
+    ],
+    "Port.guarded": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ]
+  },
+  "mutants_refused": 27,
+  "lean_files_unchanged_since_settled_dual_isa": true,
+  "files_sha256": {
+    "Audit.lean": "083bfd13087811b649db2c4816509c4fda92df84d10503a6b4f672206bef9454",
+    "Port.lean": "1e5461a6c3e39565466440486e72c2b57fc46f862c97b3ad6bcedb2fb3f409c4",
+    "lake-manifest.json": "65aef3ec1199f4c0790645f16f0e9dd02d51b17c44b481dff4a31e8474837e6e",
+    "lakefile.toml": "2f9c61434375d21571196e38f15c752d183a9ff8c2fe1e281c2f7390b278deb1",
+    "lean-toolchain": "32041a819f6cae66777e74d0192fe085aca70cf6933c88130ce8a5a15166341e"
+  },
+  "settled_dual_isa_archive_sha256": "c30beecd2b9b8cb398ad5b535b75a39aa98747303d27ca391aedf31c752c8fe4",
+  "settled_dual_isa_runs": [
+    {
+      "isa": "x86_64",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "leanchecker_fresh": true,
+      "wall_s": 68.761,
+      "peak_rss_kib": 628216,
+      "pairs": 65536,
+      "mutations": 27,
+      "archive_sha256": "c30beecd2b9b8cb398ad5b535b75a39aa98747303d27ca391aedf31c752c8fe4",
+      "result_file_sha256": "a7b3bb7721863f1f19c586724b254ee96209c8817982c0aebf426496d11796c2",
+      "arch_normalized_checks_sha256": "f099f6a128b57438acdcd93649c8d8588bccd8cfc6591d85f0b2fec36be983b8"
+    },
+    {
+      "isa": "aarch64",
+      "verdict": "PASS",
+      "exit_code": 0,
+      "leanchecker_fresh": true,
+      "wall_s": 95.519,
+      "peak_rss_kib": 635392,
+      "pairs": 65536,
+      "mutations": 27,
+      "archive_sha256": "c30beecd2b9b8cb398ad5b535b75a39aa98747303d27ca391aedf31c752c8fe4",
+      "result_file_sha256": "eac135dfb01ed00c47554b01f2a915785001c35561784ddbb62685e702bb38e6",
+      "arch_normalized_checks_sha256": "f099f6a128b57438acdcd93649c8d8588bccd8cfc6591d85f0b2fec36be983b8"
+    }
+  ],
+  "staged_package_local_verification": {
+    "isa": "x86_64",
+    "verdict": "PASS",
+    "exit_code": 0,
+    "lake_wfail_build_wall_s": 24.09,
+    "axioms_matched": 27,
+    "leanchecker_fresh_audit_wall_s": 226.8,
+    "planted_false_refused": true,
+    "corrupted_port_olean_refused": true,
+    "probes_wall_s": 16.78,
+    "mutants_refused": 27,
+    "mutants_wall_s": 14.84
+  },
+  "scope": {
+    "covers": "Zero-dependency pure-Init Lean 4.37.0 formalization of nearest-even integer-lattice rounding on directional local binades, concrete unshifted zero-reset contraction counterexamples (-2^-23 and +2^-16 vs zero integer/final scores), shifted-symbol (1..256) state and immediate BF16 readout invariants for all Fin 256 pairs under bounded query grids (s <= 2^-15 byte, error <= 6e12 ticks < 2^47 half-gap), and Fin 64 distinct-key one-hot guard orthogonality (Port.guarded, Port.allPairs).",
+    "does_not_cover": "Bit-level IEEE-754 binary32/BF16 encodings or exception flags (checked numerically across all 65,536 pairs x 3 contraction orders by cross.cpp); the paper reduction from a 128x128 Gated DeltaNet matrix chunk update to the scalar lane and multi-chunk induction; BF16 SiLU preimage computation (checked separately in verify_all.py); fused flash-linear-attention Triton kernels or TF32; hardware GPU SASS/PTX instruction identification; or archived historical single-host PyTorch/CUDA runs in evidence/."
+  }
+}

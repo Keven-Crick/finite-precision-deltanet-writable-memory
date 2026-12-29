@@ -1,0 +1,7 @@
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is either not installed or doesn't support the device or the arguments of the inputs. This is correct but much slower.
+[transformers] `chunk_gated_delta_rule` is falling back to its reference PyTorch implementation because `flash-linear-attention` is either not installed or doesn't support the device or the arguments of the inputs. This is correct but much slower.
+[transformers] `fused_recurrent_gated_delta_rule` is falling back to its reference PyTorch implementation because `flash-linear-attention` is either not installed or doesn't support the device or the arguments of the inputs. This is correct but much slower.
+0 {'recurrent': {'n': 65536, 'bad_tokens': 0, 'max': 0.0, 'rounded': 0, 'first': [], 'wrong_words': 0, 'max_state': 0.0, 'ballast': 0}, 'chunk': {'n': 65536, 'bad_tokens': 5814, 'max': 4.696846008300781e-05, 'rounded': 0, 'first': [[[32, 0, 248, 0], -3.814697265625e-06], [[32, 0, 248, 0, 61, 0], -3.814697265625e-06]], 'wrong_words': 0, 'max_state': 0.0, 'ballast': 0}} 6.476
+1 {'recurrent': {'n': 65536, 'bad_tokens': 0, 'max': 0.0, 'rounded': 0, 'first': [], 'wrong_words': 0, 'max_state': 0.0, 'ballast': 0}, 'chunk': {'n': 65536, 'bad_tokens': 0, 'max': 0.0, 'rounded': 0, 'first': [], 'wrong_words': 0, 'max_state': 0.0, 'ballast': 0}} 6.776
+2026-12-29T02:21:03Z
+exit 0

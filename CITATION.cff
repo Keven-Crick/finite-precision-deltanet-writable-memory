@@ -1,0 +1,196 @@
+cff-version: 1.2.0
+message: "If you use this manuscript, its pure-Init Lean 4.37.0 package (DeltaNetPort), or its offline verification suite, please cite it as below together with the foundational prior art listed under references."
+type: software
+title: "Finite-Precision Writable Memory in Gated DeltaNet Transformers: Contraction Residuals, Guarded Shifted-Symbol Contracts, and Machine-Checked Verification"
+version: 1.0.0
+date-released: "2026-12-29"
+doi: "10.5281/zenodo.25761356"
+license: Apache-2.0
+repository-code: "https://github.com/Keven-Crick/finite-precision-deltanet-writable-memory"
+authors:
+  - family-names: "Crick"
+    given-names: "Keven"
+    email: "kevencrick@icloud.com"
+    orcid: "https://orcid.org/0009-0005-1705-5205"
+    affiliation: "Independent Researcher"
+keywords:
+  - "Gated DeltaNet"
+  - "Qwen4-35B-A3B"
+  - "bfloat16"
+  - "binary32"
+  - "FMA contraction"
+  - "Lean 4"
+  - "formal verification"
+  - "writable recurrent memory"
+  - "floating-point arithmetic"
+references:
+  - type: article
+    title: "Gated Delta Networks: Improving Mamba2 with Delta Rule"
+    authors:
+      - family-names: "Yang"
+        given-names: "Songlin"
+      - family-names: "Kautz"
+        given-names: "Jan"
+      - family-names: "Hatamizadeh"
+        given-names: "Ali"
+    year: 2025
+    url: "https://arxiv.org/abs/2412.06464v3"
+  - type: article
+    title: "Parallelizing Linear Transformers with the Delta Rule over Sequence Length"
+    authors:
+      - family-names: "Yang"
+        given-names: "Songlin"
+      - family-names: "Wang"
+        given-names: "Bailin"
+      - family-names: "Zhang"
+        given-names: "Yu"
+      - family-names: "Shen"
+        given-names: "Yikang"
+      - family-names: "Kim"
+        given-names: "Yoon"
+    year: 2024
+    url: "https://arxiv.org/abs/2406.06484v6"
+  - type: software
+    title: "Qwen/Qwen4-35B-A3B"
+    authors:
+      - name: "Qwen Team"
+    year: 2026
+    url: "https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8"
+  - type: software
+    title: "QwenFX: Vercel's fx Coding Agent Running on a RISC-V CPU Inside Qwen3.5-4B's Weights"
+    authors:
+      - family-names: "Agrawal"
+        given-names: "Divyansh"
+    year: 2026
+    url: "https://github.com/divagr18/QwenFX/tree/6da5a8580835a657bad6e75ee770d3a24422e65a"
+  - type: software
+    title: "QwenLinux: Booting Unmodified Mainline Linux 6.1.14 Inside Qwen3.5-0.8B Weights"
+    authors:
+      - name: "Fermion Research"
+    year: 2026
+    url: "https://github.com/fermionresearch/qwenlinux/tree/1d2b757217d4e637c3e8fe427ce0fbf47f94ba5b"
+  - type: software
+    title: "Qwen4 Computer: A RISC-V Computer Compiled into the Weights of Qwen4-35B"
+    authors:
+      - name: "ChetasLua"
+    year: 2026
+    url: "https://github.com/ChetasLua/qwen4-computer/tree/5fc3b93872c2e175056d42d8ee7d1eef9898a5a8"
+  - type: article
+    title: "How Long Can a Delta-Rule Memory Keep a Changing Fact?"
+    authors:
+      - family-names: "Sabău"
+        given-names: "Şerban"
+    year: 2026
+    url: "https://arxiv.org/abs/2612.43991v1"
+  - type: article
+    title: "QwenQPU: A Large Language Model with an Internal Quantum Processing Unit"
+    authors:
+      - family-names: "Zhao"
+        given-names: "Xi"
+      - family-names: "Lv"
+        given-names: "Jianhong"
+      - family-names: "Zhang"
+        given-names: "Xuejun"
+      - family-names: "Wu"
+        given-names: "Qisen"
+      - family-names: "Mu"
+        given-names: "Xiangxu"
+      - family-names: "Wang"
+        given-names: "Jingbo"
+      - family-names: "Wang"
+        given-names: "Ximo"
+      - family-names: "Yu"
+        given-names: "Yunlong"
+      - family-names: "Qin"
+        given-names: "Ji-Qian"
+    year: 2026
+    url: "https://arxiv.org/abs/2612.44012v1"
+  - type: article
+    title: "Lost in Rounding: bf16 Recurrent State Makes Hybrid Reasoning Models Think Longer"
+    authors:
+      - family-names: "Weng"
+        given-names: "Yuchuan"
+      - family-names: "Chen"
+        given-names: "Xin"
+      - family-names: "Liu"
+        given-names: "Chi"
+    year: 2026
+    url: "https://arxiv.org/abs/2611.12127v1"
+  - type: article
+    title: "Cannot Forget, Cannot Stop: Rounding to Nearest Stalls the Recurrent State of Hybrid Reasoning Models"
+    authors:
+      - family-names: "Qin"
+        given-names: "Yingzhe"
+      - family-names: "Shao"
+        given-names: "Ming"
+    year: 2026
+    url: "https://arxiv.org/abs/2612.29580v1"
+  - type: article
+    title: "GDNShift: Bitwise Consistency and Performance Trade-offs in Live Migration of Gated DeltaNet Requests"
+    authors:
+      - family-names: "Yu"
+        given-names: "Hanqing"
+      - family-names: "Yang"
+        given-names: "Jiaqi"
+      - family-names: "Wu"
+        given-names: "Si"
+      - family-names: "Li"
+        given-names: "Feng"
+      - family-names: "Cheng"
+        given-names: "Xiuzhen"
+      - family-names: "Hu"
+        given-names: "Pengfei"
+      - family-names: "Yu"
+        given-names: "Yongbo"
+    year: 2026
+    url: "https://arxiv.org/abs/2611.26153v4"
+  - type: article
+    title: "Ask, Forget, Repair: What Provenance-Gated Agent Memory Costs Across Six Language Models"
+    authors:
+      - family-names: "Motwani"
+        given-names: "Radhika"
+    year: 2026
+    url: "https://arxiv.org/abs/2611.36401v1"
+  - type: software
+    title: "Coarse-Shard Associative Monoids for Parallel and Editable Gated DeltaNet Prefill"
+    authors:
+      - family-names: "Tenorio-Esparza"
+        given-names: "Marco P."
+    year: 2026
+    doi: "10.5281/zenodo.25579842"
+  - type: software
+    title: "Cross-Channel Transport, Two-Shell Routing, and Mixed Erasure Gates in Gated DeltaNet"
+    authors:
+      - family-names: "Helminen"
+        given-names: "Jouni"
+    year: 2026
+    doi: "10.5281/zenodo.25639814"
+  - type: software
+    title: "Machine-Checked Compilation and Weight-Editing Certificates for Block-Scaled NVFP4 Transformers"
+    authors:
+      - family-names: "Crick"
+        given-names: "Keven"
+    year: 2026
+    doi: "10.5281/zenodo.25734298"
+  - type: standard
+    title: "IEEE Standard for Floating-Point Arithmetic (IEEE Std 754-2019)"
+    authors:
+      - name: "IEEE Computer Society"
+    year: 2019
+    doi: "10.1109/IEEESTD.2019.8766229"
+  - type: book
+    title: "Accuracy and Stability of Numerical Algorithms"
+    authors:
+      - family-names: "Higham"
+        given-names: "Nicholas J."
+    year: 2002
+    doi: "10.1137/1.9780898718027"
+  - type: conference-paper
+    title: "The Lean 4 Theorem Prover and Programming Language"
+    authors:
+      - family-names: "de Moura"
+        given-names: "Leonardo"
+      - family-names: "Ullrich"
+        given-names: "Sebastian"
+    year: 2021
+    doi: "10.1007/978-3-030-79876-5_37"

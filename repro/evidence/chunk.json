@@ -1,0 +1,26 @@
+{
+  "unsafe": {
+    "wrong": 6820,
+    "max_abs": 1.1920928955078125e-07,
+    "positions": 512,
+    "witness": -1.1920928955078125e-07,
+    "state_wrong": 0,
+    "image": "e45fabbee28752a964619e21003998869f7515228ecc7abb4ceec76acd6b23b6"
+  },
+  "guard": {
+    "wrong": 0,
+    "max_abs": 0.0,
+    "positions": 2560,
+    "witness": 0.0,
+    "state_wrong": 0,
+    "image": "e45fabbee28752a964619e21003998869f7515228ecc7abb4ceec76acd6b23b6"
+  },
+  "single": {
+    "wrong": 0,
+    "max_abs": 0.0,
+    "positions": 512,
+    "witness": 0.0,
+    "state_wrong": 0,
+    "image": "e45fabbee28752a964619e21003998869f7515228ecc7abb4ceec76acd6b23b6"
+  }
+}

@@ -1,0 +1,11 @@
+name = "DeltaNetPort"
+defaultTargets = ["Port", "Audit"]
+
+[leanOptions]
+Elab.async = false
+
+[[lean_lib]]
+name = "Port"
+
+[[lean_lib]]
+name = "Audit"

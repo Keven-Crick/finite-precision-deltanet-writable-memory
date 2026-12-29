@@ -1,0 +1,26 @@
+{
+  "title": "Finite-Precision Writable Memory in Gated DeltaNet Transformers: Contraction Residuals, Guarded Shifted-Symbol Contracts, and Machine-Checked Verification",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "description": "Version 1.0.0. Formalization, Rediscovery + Extension, and Independent Verification package studying a host-controlled writable byte memory port in the Gated DeltaNet linear-attention layers of Qwen/Qwen4-35B-A3B (Hugging Face revision c93e56b88723044caa5fb44d752795e41f7a0cc8, Apache-2.0; zero pretrained weights bundled). Each 128 x 128 FP32 head matrix (65,536 B) stores 127 x 124 = 15,748 writable payload bytes (4.161544323 B/B raw recurrent layout; 15,118,080 B across 30 x 32 = 960 heads) with ballast 1024 in columns 124-125 of each writable row 0..126 and a strictly all-zero paired query row (Row 127) enforcing q = u/16 (u = 1 - 2^-23), extending QwenFX's read-only row-plus-partner layout to writable storage under host-supplied signed differences at write gate beta = 2^-33. Under unrestricted unshifted chunked prefill, FP32 contraction produces exact nonzero BF16 immediate readouts (-2^-23 on fused 255 -> 0 reset; +2^-16 on PCG64 0x362470 Row 5 Col 35) even while integer-rounded decoding and final FP32 state images record zero errors. Pairing +1 logical-zero symbol shifting (x = (i+1) * 2^-43) with a distinct-address Fin 64 chunk collision guard yields exact FP32 final state and exact post-BF16 immediate readout across all 65,536 ordered byte transitions (error <= 6e12 ticks vs 2^47 minimum BF16 half-gap: 23.4562x margin). Formalized in 202 lines of zero-dependency pure-Init Lean 4.37.0 (repro/lean/Port.lean, Audit.lean; packages = [], zero Mathlib, sorry, axiom, native_decide, or Float; 27 audited public theorems explicitly decomposed into 11 general scalar rounding/invariant theorems, 4 one-hot guard/top-level theorems, and 12 concrete by decide counterexample identities; standard axioms only; 0 edited .lean lines; 27/27 localized mutations refused; Dual-ISA x86_64 == aarch64 lake env leanchecker -v --fresh Audit pass). Independently cross-checked by C++20 ASan+UBSan (-ffp-contract=off: 65,536 ordered byte pairs, two state-grouping checks and three query-order checks per pair, RMS = 8, and all 8 exact capacity ratios) and pure-Python stdlib verification (PCG64 0x362470, 471/511 direct + 40/40 two-pulse BF16 SiLU preimages, 26/26 in-memory single-fault damaged-copy refusals F01..F26). Complete multi-denominator accounting reports both 4.162 B/B (recurrent raw) and 9.125 B/B (single-session typed total: 132,317,568 / 14,500,352 including 67,436,928 B tied controller and 1,966,080 B 30-layer conv cache, still excluding pretrained weights, activations, framework overhead, host journal, and optional 800 MB trace). Non-autonomous port; archived single-host PyTorch/CUDA (fla=false, tf32=false) and native C++ receipts in repro/evidence/ are strictly fenced and not re-executed; fused Triton kernels, TF32, GPU SASS schedules, and general text preservation are out of scope. Original Discovery and priority are not claimed; the December 29, 2026 UTC literature scan did not exhaustively search paywalled venues, patents, technical reports, or private repositories.",
+  "creators": [
+    {
+      "name": "Crick, Keven",
+      "affiliation": "Independent Researcher",
+      "orcid": "0009-0005-1705-5205"
+    }
+  ],
+  "keywords": [
+    "Gated DeltaNet",
+    "Qwen4-35B-A3B",
+    "bfloat16",
+    "binary32",
+    "FMA contraction",
+    "Lean 4",
+    "formal verification",
+    "writable recurrent memory",
+    "floating-point arithmetic"
+  ],
+  "license": "apache-2.0",
+  "version": "1.0.0"
+}

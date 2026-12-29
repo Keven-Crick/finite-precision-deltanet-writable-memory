@@ -1,0 +1,130 @@
+{
+  "device": "NVIDIA GB10",
+  "torch": "2.15.0+cu132",
+  "transformers": "5.26.0",
+  "fla": false,
+  "tf32": false,
+  "recurrent": {
+    "stores": 100000,
+    "padded": 100000,
+    "wrong": 0,
+    "rounded": 0,
+    "max_error": 0.0,
+    "final_wrong": 0,
+    "ballast_error": 0.0,
+    "blank": 0,
+    "image": "189f5e776c02277e4ef1de41c03d030b4c16595e376162fe87dcef17abeef6b1",
+    "first": {},
+    "seconds": 7.156730564078316
+  },
+  "prefill": {
+    "stores": 100000,
+    "padded": 100000,
+    "wrong": 3526,
+    "rounded": 0,
+    "max_error": 1.71661376953125e-05,
+    "final_wrong": 0,
+    "ballast_error": 0.0,
+    "blank": 0,
+    "image": "189f5e776c02277e4ef1de41c03d030b4c16595e376162fe87dcef17abeef6b1",
+    "first": {
+      "index": 99,
+      "col": 35,
+      "row": 5,
+      "expected": 0,
+      "got": 1.52587890625e-05,
+      "y": 1.52587890625e-05,
+      "old": 197
+    },
+    "seconds": 0.5003352579660714
+  },
+  "distinct": {
+    "stores": 100000,
+    "padded": 100000,
+    "wrong": 0,
+    "rounded": 0,
+    "max_error": 0.0,
+    "final_wrong": 0,
+    "ballast_error": 0.0,
+    "blank": 0,
+    "image": "6c639375dce7970b329baf0109ad3ff31ec9a43dab4fa1a3cd3ce2d794e814d0",
+    "first": {},
+    "seconds": 0.23772555496543646
+  },
+  "reset": {
+    "stores": 256,
+    "padded": 256,
+    "wrong": 15872,
+    "rounded": 0,
+    "max_error": 2.384185791015625e-07,
+    "final_wrong": 0,
+    "ballast_error": 0.0,
+    "blank": 0,
+    "image": "782b82f44ad4cc955282641f5afbce54df451758cbe6b624d47133c768eca011",
+    "first": {
+      "index": 1,
+      "col": 0,
+      "row": 0,
+      "expected": 0,
+      "got": -1.1920928955078125e-07,
+      "y": -1.1920928955078125e-07,
+      "old": 255
+    },
+    "seconds": 0.006462891004048288
+  },
+  "guarded": {
+    "stores": 100000,
+    "padded": 459456,
+    "wrong": 0,
+    "rounded": 0,
+    "max_error": 0.0,
+    "final_wrong": 0,
+    "ballast_error": 0.0,
+    "blank": 0,
+    "image": "189f5e776c02277e4ef1de41c03d030b4c16595e376162fe87dcef17abeef6b1",
+    "first": {},
+    "seconds": 1.0326175489462912
+  },
+  "beta22": {
+    "stores": 512,
+    "padded": 512,
+    "wrong": 188,
+    "rounded": 0,
+    "max_error": 0.0002593994140625,
+    "final_wrong": 14322,
+    "ballast_error": 0.002197265625,
+    "blank": 0,
+    "image": "3eebb92fe43fa39b03f21f468bf547246dd9f03a7af1c271832a42aac4f0d9f8",
+    "first": {
+      "index": 41,
+      "col": 106,
+      "row": 118,
+      "expected": 0,
+      "got": -3.0517578125e-05,
+      "y": -3.0517578125e-05,
+      "old": 153
+    },
+    "seconds": 0.04168734000995755
+  },
+  "unpaired": {
+    "stores": 512,
+    "padded": 512,
+    "wrong": 9969,
+    "rounded": 6506,
+    "max_error": 1.0,
+    "final_wrong": 0,
+    "ballast_error": 0.0,
+    "blank": 0,
+    "image": "554daf70a338262e358d00ee2c9c0c57a8d26d88b5a2cc33fb917d2351d8afcd",
+    "first": {
+      "index": 0,
+      "col": 5,
+      "row": 90,
+      "expected": 115,
+      "got": 115.5,
+      "y": 163.0,
+      "old": 0
+    },
+    "seconds": 0.038762188982218504
+  }
+}

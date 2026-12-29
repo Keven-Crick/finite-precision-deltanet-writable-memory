@@ -1,0 +1,341 @@
+{
+  "package": "finite-precision-deltanet-writable-memory",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "model_reference": {
+    "name": "Qwen/Qwen4-35B-A3B",
+    "revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+    "license": "Apache-2.0",
+    "weights_bundled": false,
+    "linear_layers": 30,
+    "full_attention_layers": 10,
+    "total_layers": 40,
+    "hidden_size": 2048,
+    "linear_num_key_heads": 16,
+    "linear_num_value_heads": 32,
+    "linear_key_head_dim": 128,
+    "linear_value_head_dim": 128,
+    "linear_conv_kernel_dim": 4,
+    "rms_norm_eps": 1e-06
+  },
+  "lean_static": {
+    "toolchain": "leanprover/lean4:v4.37.0",
+    "lean_version": "4.37.0",
+    "lean_commit": "8ace68f13a4e75a6379035dc8cb6366221ca8c1d",
+    "init_files_sha256": "b169f478e14243e0acc14d96a55f381b4b7627a1ee1d30266666311c75602c5c",
+    "package_name": "DeltaNetPort",
+    "dependencies": [],
+    "port_lean_lines": 202,
+    "port_lean_sha256": "1e5461a6c3e39565466440486e72c2b57fc46f862c97b3ad6bcedb2fb3f409c4",
+    "audit_lean_sha256": "083bfd13087811b649db2c4816509c4fda92df84d10503a6b4f672206bef9454",
+    "total_theorems": 27,
+    "decomposition": {
+      "general_scalar": 11,
+      "guard_and_toplevel": 4,
+      "concrete_decide": 12
+    },
+    "theorem_names_by_category": {
+      "general_scalar": [
+        "Port.err",
+        "Port.spacing",
+        "Port.tiny",
+        "Port.delta",
+        "Port.state",
+        "Port.window",
+        "Port.cell",
+        "Port.bfAligned",
+        "Port.immediate",
+        "Port.limits",
+        "Port.allPairs"
+      ],
+      "guard_and_toplevel": [
+        "Port.offDiag",
+        "Port.diag",
+        "Port.pad",
+        "Port.guarded"
+      ],
+      "concrete_decide": [
+        "Port.coeff",
+        "Port.product",
+        "Port.resetRead",
+        "Port.separate",
+        "Port.entry",
+        "Port.negative",
+        "Port.chunk",
+        "Port.secondRead",
+        "Port.resetScored",
+        "Port.secondScored",
+        "Port.endReset",
+        "Port.endRandom"
+      ]
+    },
+    "axioms_by_theorem": {
+      "Port.err": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Port.coeff": [],
+      "Port.product": [],
+      "Port.resetRead": [],
+      "Port.separate": [],
+      "Port.entry": [],
+      "Port.negative": [],
+      "Port.chunk": [],
+      "Port.secondRead": [],
+      "Port.resetScored": [],
+      "Port.secondScored": [],
+      "Port.endReset": [],
+      "Port.endRandom": [],
+      "Port.spacing": [],
+      "Port.tiny": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Port.delta": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Port.state": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Port.window": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Port.cell": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Port.bfAligned": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Port.immediate": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Port.limits": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Port.allPairs": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "Port.offDiag": [],
+      "Port.diag": [
+        "propext"
+      ],
+      "Port.pad": [
+        "propext"
+      ],
+      "Port.guarded": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ]
+    },
+    "mutants_count": 27
+  },
+  "cpp_cross_check": {
+    "reset_hex": "-0x1p-23",
+    "reset_decimal": -1.1920928955078125e-07,
+    "random_hex": "0x1p-16",
+    "random_decimal": 1.52587890625e-05,
+    "ordered_pairs": 65536,
+    "contraction_orders": 3,
+    "state_update_groupings": 2,
+    "shared_controller_bytes": 67436928,
+    "conv_state_bytes": 1966080,
+    "accounting_rows": [
+      {
+        "label": "matrix",
+        "description": "One head / raw payload",
+        "numerator_bytes": 65536,
+        "denominator_bytes": 15748,
+        "exact_fraction": "16384/3937",
+        "ratio_9dp": "4.161544323",
+        "formula": "128*128*4 / (127*124)"
+      },
+      {
+        "label": "port",
+        "description": "30x32 heads / raw payload",
+        "numerator_bytes": 62914560,
+        "denominator_bytes": 15118080,
+        "exact_fraction": "16384/3937",
+        "ratio_9dp": "4.161544323",
+        "formula": "960*65536 / (960*15748)"
+      },
+      {
+        "label": "typed",
+        "description": "30x32 heads / typed slots",
+        "numerator_bytes": 62914560,
+        "denominator_bytes": 14500352,
+        "exact_fraction": "122880/28321",
+        "ratio_9dp": "4.338829844",
+        "formula": "62914560 / (32*127*(20*120 + 4*124 + 6*112))"
+      },
+      {
+        "label": "native",
+        "description": "Six native geometries / raw payload",
+        "numerator_bytes": 377487360,
+        "denominator_bytes": 90708480,
+        "exact_fraction": "16384/3937",
+        "ratio_9dp": "4.161544323",
+        "formula": "6*62914560 / (6*15118080)"
+      },
+      {
+        "label": "workspace",
+        "description": "Six native geometries / addressable workspace",
+        "numerator_bytes": 377487360,
+        "denominator_bytes": 88473600,
+        "exact_fraction": "64/15",
+        "ratio_9dp": "4.266666667",
+        "formula": "377487360 / (28800*1024*3)"
+      },
+      {
+        "label": "records",
+        "description": "Six native geometries / typed records",
+        "numerator_bytes": 377487360,
+        "denominator_bytes": 87868800,
+        "exact_fraction": "65536/15255",
+        "ratio_9dp": "4.296034087",
+        "formula": "377487360 / (28800*1017*3)"
+      },
+      {
+        "label": "live",
+        "description": "Six native geometries / observed live records",
+        "numerator_bytes": 377487360,
+        "denominator_bytes": 80398476,
+        "exact_fraction": "10485760/2233291",
+        "ratio_9dp": "4.695205417",
+        "formula": "377487360 / (41181120+9556350+10356906+19304100)"
+      },
+      {
+        "label": "one-session",
+        "description": "Single session (state + tied controller + conv) / typed slots",
+        "numerator_bytes": 132317568,
+        "denominator_bytes": 14500352,
+        "exact_fraction": "1033731/113284",
+        "ratio_9dp": "9.125127997",
+        "formula": "(62914560 + 67436928 + 1966080) / 14500352"
+      }
+    ],
+    "nominal_geometry_only_ratios": {
+      "vs_64_b_per_b_exact": "3937/256",
+      "vs_64_b_per_b_decimal": 15.37890625,
+      "vs_128_b_per_b_exact": "3937/128",
+      "vs_128_b_per_b_decimal": 30.7578125,
+      "scope_note": "Geometry-only ratio comparing raw recurrent matrix bytes per payload byte against 64 B/B and 128 B/B autonomous in-model CPUs; NOT matched-functionality overhead or speedups."
+    },
+    "accounting_log_sha256": "e422ced6b205bf16c8f430fb723d05ce464494bb30a4f47fa87986487b293448"
+  },
+  "pcg64_witness": {
+    "seed_hex": "0x362470",
+    "seed_int": 3548272,
+    "num_rows": 100000,
+    "row_domain": 127,
+    "payload_cols": 124,
+    "target_row": 5,
+    "target_col": 35,
+    "indices_in_first_100": [
+      15,
+      95,
+      99
+    ],
+    "col35_values": [
+      154,
+      197,
+      0
+    ],
+    "chunk_of_idx15": 0,
+    "chunk_of_idx95": 1,
+    "chunk_of_idx99": 1,
+    "fin64_guard_chunks": 7179,
+    "fin64_guard_padded_positions": 459456
+  },
+  "bf16_silu_preimages": {
+    "increment_range": [
+      -255,
+      255
+    ],
+    "total_increments": 511,
+    "direct_preimages": 471,
+    "non_direct_increments": 40,
+    "same_sign_two_pulse_covered": 40
+  },
+  "archived_historical_evidence": {
+    "re_executed_by_verifier": false,
+    "scope_note": "Archived single-host historical PyTorch/CUDA (fla=false, tf32=false) and standalone native C++ receipts retained for provenance. NOT re-executed by verify_all.py or verify.py and strictly separated from Dual-ISA CPU Lean + C++20 verification.",
+    "files": {
+      "evidence/ulp.json": {
+        "sha256": "82d4fc2318639e764220d4793a66685dfc061e1206a7f91b3ad708aeb19d2e7c",
+        "contraction": -1.1920928955078125e-07,
+        "separate": 0.0
+      },
+      "evidence/chunk.json": {
+        "sha256": "d893d0e68f8b573c5a60c0ca3f2c41ce85ceb06a81f7c32522deb7ae587f2242",
+        "unsafe_wrong": 6820,
+        "unsafe_positions": 512,
+        "guard_wrong": 0,
+        "guard_positions": 2560,
+        "single_wrong": 0,
+        "single_positions": 512
+      },
+      "evidence/kill.json": {
+        "sha256": "bef8a6a7b3478e30f308f32920d0d3f2b21eb73278e8354c4fa22a87baa7964a",
+        "device": "NVIDIA GB10",
+        "fla": false,
+        "tf32": false,
+        "prefill_stores": 100000,
+        "prefill_wrong": 3526,
+        "prefill_rounded": 0,
+        "prefill_final_wrong": 0,
+        "reset_wrong": 15872,
+        "guarded_padded": 459456,
+        "guarded_wrong": 0,
+        "first_witness": {
+          "index": 99,
+          "row": 5,
+          "col": 35,
+          "old": 197,
+          "expected": 0,
+          "got": 1.52587890625e-05
+        }
+      },
+      "evidence/cpu.json": {
+        "sha256": "4d6d4d5bb2d8c3f593f9bf87d2eae600528e4a409590105619d8a839726b3d10",
+        "ops": 100000000,
+        "lanes": 28800,
+        "raw": 377487360,
+        "logical": 90708480,
+        "records": 87868800,
+        "live_sum": 80398476,
+        "live_banks": [
+          41181120,
+          9556350,
+          10356906,
+          19304100
+        ],
+        "errors": 0
+      },
+      "evidence/burst.log": {
+        "sha256": "f6c5c9269e2c9d784d4d5f17276518b683c05eac4563b971122766d23f47fc06",
+        "unshifted_cuda_bad_tokens": 5814,
+        "shifted_cuda_bad_tokens": 0,
+        "tokens_per_run": 65536
+      }
+    }
+  }
+}
